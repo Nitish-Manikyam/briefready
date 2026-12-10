@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BriefReady — Turn a vague client request into a brief you can trust</title>
+<meta name="description" content="BriefReady turns a vague client project request into a verified, editable draft brief: confirmed requirements, unclear wording, missing decisions, deliverables, and client questions.">
+<meta property="og:title" content="BriefReady">
+<meta property="og:description" content="Paste a vague client project request. Get a verified, editable brief separating confirmed facts from unclear wording and missing decisions.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#14213d">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,700&family=Public+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f1f4f8;--card:#fff;--ink:#14213d;--mute:#5b6577;--line:#d9dfe8;--ok:#1b7a4d;--okb:#dff3e8;--un:#a86a05;--unb:#fbefd2;--mi:#b3261e;--mib:#fbe0dd;--acc:#14213d;--accf:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0e1420;--card:#172033;--ink:#e8edf6;--mute:#9aa6bb;--line:#2a3550;--ok:#58d49b;--okb:#163528;--un:#f0b84f;--unb:#3a2d0f;--mi:#ff8f86;--mib:#3d1b1a;--acc:#e8edf6;--accf:#14213d}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0e1420;--card:#172033;--ink:#e8edf6;--mute:#9aa6bb;--line:#2a3550;--ok:#58d49b;--okb:#163528;--un:#f0b84f;--unb:#3a2d0f;--mi:#ff8f86;--mib:#3d1b1a;--acc:#e8edf6;--accf:#14213d}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*:before,*:after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Public Sans",system-ui,sans-serif}
+header{max-width:1180px;margin:0 auto;padding:28px 20px 8px}
+h1{font:700 34px/1.1 Newsreader,Georgia,serif;margin:0}
+header p{margin:6px 0 0;color:var(--mute);max-width:60ch}
+main{max-width:1180px;margin:0 auto;padding:16px 20px 60px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px;align-items:start}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+@media(max-width:480px){header{padding:20px 14px 6px}main{padding:12px 14px 48px;gap:16px}.panel,section.s{padding:14px}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+.in{position:sticky;top:16px}
+@media(max-width:900px){.in{position:static}}
+label{font-weight:600;display:block;margin-bottom:8px}
+textarea{width:100%;min-height:240px;resize:vertical;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+textarea.invalid{border-color:var(--mi)}
+.meta-row{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-top:6px;min-height:20px;font-size:13px}
+.err{color:var(--mi);font-weight:600;flex:1}
+.cnt{color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums;margin-left:auto}
+.cnt.over{color:var(--mi);font-weight:600}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px}
+button:hover:not(:disabled){border-color:var(--ink)}
+button:disabled{opacity:.65;cursor:not-allowed}
+:focus-visible{outline:3px solid #3b82f6;outline-offset:2px}
+.go{background:var(--acc);color:var(--accf);border-color:var(--acc);font-weight:600;padding:10px 20px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+.row small{color:var(--mute)}
+.privacy{margin:14px 0 0;font-size:12.5px;color:var(--mute);line-height:1.45;border-top:1px solid var(--line);padding-top:10px}
+.noscript-note{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--unb);color:var(--ink);font-size:14px}
+.empty{color:var(--mute);padding:40px 12px;text-align:center}
+.mode-wrap{margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:999px;border:1px solid var(--line);line-height:1.3}
+.badge-ai{background:var(--okb);color:var(--ok);border-color:transparent}
+.badge-rules{background:var(--unb);color:var(--un);border-color:transparent}
+.bar{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-bottom:12px}
+.bar span{color:var(--mute);font-size:14px}
+section.s{background:var(--card);border:1px solid var(--line);border-left-width:5px;border-radius:10px;padding:16px 18px;margin-bottom:14px}
+section.s h2{font:700 21px/1.2 Newsreader,Georgia,serif;margin:0 0 4px}
+section.s>p{margin:0 0 10px;color:var(--mute);font-size:14px}
+.k-c{border-left-color:var(--ok)}.k-u{border-left-color:var(--un)}.k-m{border-left-color:var(--mi)}.k-o,.k-d,.k-q{border-left-color:var(--ink)}
+ul,ol{margin:0;padding:0;list-style:none}
+li{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}
+li:first-child{border-top:0}
+li .b{flex:1;min-width:0;overflow-wrap:anywhere}
+[contenteditable]{outline:0;border-radius:4px;padding:1px 3px;margin:-1px -3px;overflow-wrap:anywhere}
+[contenteditable]:hover{background:var(--bg)}
+[contenteditable]:focus{background:var(--bg);box-shadow:0 0 0 2px var(--line)}
+.q{display:block;font-style:italic;color:var(--mute);font-size:14px;margin-top:2px}
+.quote-ref{cursor:pointer}
+.w{display:block;font-size:13px;margin-top:2px;font-weight:600}
+.k-u .w{color:var(--un)}.k-m .w{color:var(--mi)}
+.x{padding:0 8px;color:var(--mute);border:0;background:none;font-size:18px;line-height:1.4;flex-shrink:0}
+.add{margin-top:8px;font-size:14px;padding:5px 10px;color:var(--mute)}
+ol.qs{counter-reset:n}ol.qs li:before{counter-increment:n;content:counter(n) ".";font-weight:600;color:var(--mute);min-width:1.6em}
+input[type=checkbox]{margin-top:6px;width:18px;height:18px;accent-color:var(--ok);flex-shrink:0}
+li.done .t{text-decoration:line-through;color:var(--mute)}
+.orig{font-family:Newsreader,Georgia,serif;font-size:18px;line-height:1.7;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+mark{border-radius:3px;padding:1px 2px;color:inherit;transition:box-shadow .2s}
+mark.c{background:var(--okb)}mark.u{background:var(--unb)}
+mark.pulse{box-shadow:0 0 0 2px var(--ink)}
+.leg{display:flex;gap:14px;font-size:13px;color:var(--mute);margin-top:10px;flex-wrap:wrap}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--acc);color:var(--accf);padding:10px 18px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100vw - 32px);text-align:center;z-index:100}
+.toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+<h1>BriefReady</h1>
+<p>Paste a vague project request. Get a draft brief that separates what is settled from what is unclear, with the questions to ask the client.</p>
+</header>
+<main>
+<div class="panel in">
+<label for="req">Client’s request</label>
+<textarea id="req" placeholder="Paste the message exactly as the client wrote it…" aria-describedby="err cnt"></textarea>
+<div class="meta-row">
+<span class="err" id="err" role="alert" aria-live="polite"></span>
+<span class="cnt" id="cnt">0 / 6000</span>
+</div>
+<div class="row"><button class="go" id="go" type="button">Draft the brief</button><button id="clr" type="button">Clear</button></div>
+<div class="row"><small>Try an example:</small><button id="s1" type="button">Restaurant app</button><button id="s2" type="button">Portfolio site</button></div>
+<p class="privacy">No login required. Requests are sent to the Gemini API to draft the brief (with verified verbatim quotes and a local rule-based fallback) and are not stored by BriefReady.</p>
+<noscript><div class="noscript-note">JavaScript is turned off in your browser. Enable JavaScript to draft briefs, edit sections, and export Markdown.</div></noscript>
+</div>
+<div id="out"><div class="panel empty">Your draft brief will appear here. Every line stays editable.</div></div>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script src="./engine.js"></script>
+<script>
+const MIN_CHARS=15,MAX_CHARS=6000,API_TIMEOUT_MS=14000;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const E=(t,c="",f="t")=>`<span class="${c}" contenteditable="true" data-f="${f}">${esc(t||"")}</span>`;
+
+let isDrafting=false,requestSeq=0,activeController=null,toastTimer=null;
+
+function setError(msg){
+const errEl=$("#err"),reqEl=$("#req");
+errEl.textContent=msg||"";
+reqEl.classList.toggle("invalid",Boolean(msg));
+reqEl.setAttribute("aria-invalid",msg?"true":"false");
+}
+
+function updateCounter(){
+const raw=$("#req").value,len=raw.length,trimmedLen=raw.trim().length,cntEl=$("#cnt");
+cntEl.textContent=`${len} / ${MAX_CHARS}`;
+const over=len>MAX_CHARS||trimmedLen>MAX_CHARS;
+cntEl.classList.toggle("over",over);
+if(over){
+setError(`Request is too long (${len} / ${MAX_CHARS} characters). Please shorten it to ${MAX_CHARS} characters or fewer.`);
+}else if($("#err").textContent){
+if(trimmedLen>=MIN_CHARS||len===0)setError("");
+}
+return {raw,trimmed:raw.trim(),len,trimmedLen,over};
+}
+
+function setLoading(busy){
+isDrafting=busy;
+const goBtn=$("#go");
+goBtn.disabled=busy;
+goBtn.setAttribute("aria-busy",busy?"true":"false");
+goBtn.textContent=busy?"Reading the request…":"Draft the brief";
+$("#s1").disabled=busy;
+$("#s2").disabled=busy;
+}
+
+function buildHighlightedOriginal(text,confirmed,unclear){
+const spans=[];
+const add=(quote,kind)=>{
+if(typeof quote!=="string"||!quote)return;
+const idx=text.indexOf(quote);
+if(idx<0)return;
+spans.push({start:idx,end:idx+quote.length,kind,quote});
+};
+(confirmed||[]).forEach(x=>add(x&&x.quote,"c"));
+(unclear||[]).forEach(x=>add(x&&x.quote,"u"));
+
+spans.sort((a,b)=>a.start-b.start||(a.kind==="u"?-1:1)||a.end-b.end);
+
+// Resolve any overlapping quotes cleanly without corrupting text.
+const segments=[];
+for(const sp of spans){
+if(segments.length===0){segments.push({...sp});continue;}
+const prev=segments[segments.length-1];
+if(sp.start>=prev.end){segments.push({...sp});continue;}
+if(sp.kind==="u"&&prev.kind==="c"){
+const prevEnd=prev.end,prevQuote=prev.quote;
+if(sp.start>prev.start){
+prev.end=sp.start;
+segments.push({...sp});
+}else{
+segments.pop();
+segments.push({...sp});
+}
+if(prevEnd>sp.end){
+segments.push({start:sp.end,end:prevEnd,kind:"c",quote:prevQuote});
+}
+}else if(sp.end>prev.end){
+segments.push({start:prev.end,end:sp.end,kind:sp.kind,quote:sp.quote});
+}
+}
+
+let html="",pos=0;
+for(const seg of segments){
+if(seg.start<pos)continue;
+html+=esc(text.slice(pos,seg.start));
+html+=`<mark class="${seg.kind}" data-quote="${esc(seg.quote)}">${esc(text.slice(seg.start,seg.end))}</mark>`;
+pos=seg.end;
+}
+html+=esc(text.slice(pos));
+return html;
+}
+
+function li(fields,opts={}){
+const x=document.createElement("li");
+x.innerHTML=(opts.cb?'<input type="checkbox" aria-label="Done">':"")+'<div class="b">'+fields+'</div><button class="x" type="button" title="Remove" aria-label="Remove item">×</button>';
+return x;
+}
+
+function sec(k,title,hint,tag,rows){
+return `<section class="s k-${k}" data-k="${k}"><h2>${title}</h2><p>${hint}</p><${tag} class="${tag==="ol"?"qs":""}">${rows}</${tag}><button class="add" type="button" data-add="${k}">+ Add a line</button></section>`;
+}
+
+function render(st,text){
+const rows=(a,f)=>(a||[]).map(f).join("");
+const confirmed=Array.isArray(st.confirmed)?st.confirmed:[];
+const unclear=Array.isArray(st.unclear)?st.unclear:[];
+const missing=Array.isArray(st.missing)?st.missing:[];
+const deliverables=Array.isArray(st.deliverables)?st.deliverables:[];
+const questions=Array.isArray(st.questions)?st.questions:[];
+const isAi=st.mode==="ai";
+
+const C=rows(confirmed,x=>{
+const txt=x&&x.text?x.text:(x&&x.quote?x.quote:"");
+const q=x&&x.quote?x.quote:"";
+const quoteSub=(q&&q!==txt)?`<span class="q quote-ref" title="Click to highlight in original request">“${esc(q)}”</span>`:"";
+return `<li data-quote="${esc(q)}"><div class="b">${E(txt)}${quoteSub}</div><button class="x" type="button" aria-label="Remove item">×</button></li>`;
+});
+const U=rows(unclear,x=>`<li data-quote="${esc(x&&x.quote)}"><div class="b">${E(x&&x.quote,"q quote-ref","t")}<span class="w">${esc(x&&x.why)}</span></div><button class="x" type="button" aria-label="Remove item">×</button></li>`);
+const M=rows(missing,x=>`<li><div class="b"><strong contenteditable="true" data-f="t">${esc(x&&x.topic)}</strong><span class="q" contenteditable="true" data-f="a">${esc(x&&x.question)}</span></div><button class="x" type="button" aria-label="Remove item">×</button></li>`);
+const D=rows(deliverables,x=>`<li><input type="checkbox" aria-label="Done"><div class="b">${E(x)}</div><button class="x" type="button" aria-label="Remove item">×</button></li>`);
+const Q=rows(questions,x=>`<li><div class="b">${E(x)}</div><button class="x" type="button" aria-label="Remove item">×</button></li>`);
+
+const origHtml=buildHighlightedOriginal(text,confirmed,unclear);
+const badgeHtml=isAi
+?'<span class="badge badge-ai">AI draft</span>'
+:'<span class="badge badge-rules">Rule-based draft (AI unavailable)</span>';
+
+$("#out").innerHTML=`<div class="mode-wrap">${badgeHtml}</div>`
++`<div class="bar"><span>${confirmed.length} confirmed · ${unclear.length} unclear · ${missing.length} missing</span><div class="row" style="margin:0"><button id="cp" class="go" type="button">Copy brief</button><button id="dl" type="button">Download .md</button></div></div>`
++sec("c","Confirmed requirements","The client stated these clearly. Edit anything that is wrong.","ul",C)
++sec("u","Unclear wording","Quoted from the request. Each needs an answer before work starts.","ul",U)
++sec("m","Decisions still missing","Nothing in the request covers these.","ul",M)
++`<section class="s k-o" data-k="o"><h2>Original request</h2><p style="margin-bottom:10px">Quoted exactly as received.</p><blockquote class="orig" style="margin:0">${origHtml}</blockquote><div class="leg"><span><mark class="c">Confirmed</mark></span><span><mark class="u">Unclear</mark></span></div></section>`
++sec("d","Deliverables checklist","Tick items as they are agreed or finished.","ul",D)
++sec("q","Questions to ask the client","Built from the unclear wording and missing decisions.","ol",Q);
+
+if(window.innerWidth<=900){
+$("#out").scrollIntoView({behavior:"smooth",block:"start"});
+}
+}
+
+function addRow(k){
+const sEl=$(`section[data-k="${k}"]`),list=sEl.querySelector("ul,ol");
+let x;
+if(k==="m")x=li(`<strong contenteditable="true" data-f="t">New decision</strong><span class="q" contenteditable="true" data-f="a">Question</span>`);
+else if(k==="u")x=li(E("Quoted wording","q")+'<span class="w">Added by you</span>');
+else x=li(E("New line"),{cb:k==="d"});
+list.appendChild(x);
+const f=x.querySelector("[contenteditable]");
+f.focus();
+document.getSelection().selectAllChildren(f);
+}
+
+function toMd(){
+const g=(k,fn)=>[...document.querySelectorAll(`section[data-k="${k}"] li`)].map(fn).filter(Boolean).join("\n")||"- None";
+const t=l=>{const el=l.querySelector('[data-f="t"]');return el?el.innerText.trim():""};
+let m="# Project brief\n\n## Confirmed requirements\n"+g("c",l=>"- "+t(l));
+m+="\n\n## Unclear wording\n"+g("u",l=>`- “${t(l)}” (${l.querySelector(".w").innerText})`);
+m+="\n\n## Decisions still missing\n"+g("m",l=>`- **${t(l)}:** ${l.querySelector('[data-f="a"]').innerText.trim()}`);
+m+="\n\n## Original request\n"+$("blockquote.orig").innerText.trim().split("\n").map(x=>"> "+x).join("\n");
+m+="\n\n## Deliverables checklist\n"+g("d",l=>`- [${l.querySelector("input").checked?"x":" "}] ${t(l)}`);
+let n=0;
+m+="\n\n## Questions for the client\n"+g("q",l=>`${++n}. ${t(l)}`);
+return m+"\n";
+}
+
+function toast(s){
+const e=$("#toast");
+e.textContent=s;
+e.classList.add("on");
+clearTimeout(toastTimer);
+toastTimer=setTimeout(()=>e.classList.remove("on"),2000);
+}
+
+async function copy(){
+const m=toMd();
+try{
+await navigator.clipboard.writeText(m);
+toast("Brief copied");
+}catch{
+const a=document.createElement("textarea");
+a.value=m;
+document.body.appendChild(a);
+a.select();
+try{document.execCommand("copy");toast("Brief copied")}
+catch{toast("Copy failed. Select the text and copy it manually.")}
+a.remove();
+}
+}
+
+async function fetchAnalysis(text,signal){
+const res=await fetch("/api/analyze",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({text}),
+signal
+});
+let data=null;
+try{data=await res.json()}catch{}
+if(res.status===400){
+const err=new Error((data&&data.error)||"Invalid request.");
+err.isValidation=true;
+throw err;
+}
+if(!res.ok||!data||data.error==="ai_unavailable"){
+return null;
+}
+if(!Array.isArray(data.confirmed)||!Array.isArray(data.unclear)||!Array.isArray(data.missing)){
+return null;
+}
+return {...data,mode:data.mode==="ai"?"ai":"rules"};
+}
+
+async function run(){
+if(isDrafting)return;
+const state=updateCounter();
+if(state.trimmedLen===0){
+setError("Paste the client’s request first.");
+$("#req").focus();
+return;
+}
+if(state.trimmedLen<MIN_CHARS){
+setError(`Please enter at least ${MIN_CHARS} characters (currently ${state.trimmedLen}).`);
+$("#req").focus();
+return;
+}
+if(state.over){
+$("#req").focus();
+return;
+}
+
+setError("");
+const t=state.trimmed;
+try{localStorage.setItem("br_req",$("#req").value)}catch{}
+
+const seq=++requestSeq;
+if(activeController)activeController.abort();
+const controller=new AbortController();
+activeController=controller;
+const timeoutId=setTimeout(()=>controller.abort(),API_TIMEOUT_MS);
+
+setLoading(true);
+try{
+let result=null;
+try{
+result=await fetchAnalysis(t,controller.signal);
+}catch(err){
+if(seq!==requestSeq)return;
+if(err&&err.isValidation){
+setError(err.message);
+$("#req").focus();
+return;
+}
+result=null;
+}
+
+if(seq!==requestSeq)return;
+if(!result){
+result=analyse(t);
+result.mode="rules";
+}
+render(result,t);
+}finally{
+clearTimeout(timeoutId);
+if(activeController===controller)activeController=null;
+if(seq===requestSeq)setLoading(false);
+}
+}
+
+function pulseQuote(quote){
+if(!quote)return;
+const marks=[...document.querySelectorAll("blockquote.orig mark")];
+const target=marks.find(m=>m.dataset.quote===quote);
+if(!target)return;
+marks.forEach(m=>m.classList.remove("pulse"));
+target.classList.add("pulse");
+target.scrollIntoView({behavior:"smooth",block:"nearest"});
+setTimeout(()=>target.classList.remove("pulse"),1400);
+}
+
+$("#req").addEventListener("input",updateCounter);
+$("#go").addEventListener("click",run);
+$("#clr").addEventListener("click",()=>{
+requestSeq++;
+if(activeController){activeController.abort();activeController=null;}
+setLoading(false);
+$("#req").value="";
+setError("");
+updateCounter();
+$("#out").innerHTML='<div class="panel empty">Your draft brief will appear here. Every line stays editable.</div>';
+try{localStorage.removeItem("br_req")}catch{}
+});
+
+["s1","s2"].forEach(i=>$("#"+i).addEventListener("click",()=>{
+if(isDrafting)return;
+$("#req").value=SAMPLES[i];
+updateCounter();
+run();
+}));
+
+document.addEventListener("click",e=>{
+const cpBtn=e.target.closest("#cp");
+if(cpBtn){copy();return;}
+const dlBtn=e.target.closest("#dl");
+if(dlBtn){
+const url=URL.createObjectURL(new Blob([toMd()],{type:"text/markdown"}));
+const a=document.createElement("a");
+a.href=url;
+a.download="project-brief.md";
+document.body.appendChild(a);
+a.click();
+a.remove();
+setTimeout(()=>URL.revokeObjectURL(url),1000);
+return;
+}
+const rmBtn=e.target.closest(".x");
+if(rmBtn){rmBtn.closest("li").remove();return;}
+const addBtn=e.target.closest("[data-add]");
+if(addBtn){addRow(addBtn.dataset.add);return;}
+const refEl=e.target.closest(".quote-ref");
+if(refEl){
+const liEl=refEl.closest("li");
+if(liEl&&liEl.dataset.quote)pulseQuote(liEl.dataset.quote);
+}
+});
+
+document.addEventListener("change",e=>{
+if(e.target.type==="checkbox")e.target.closest("li").classList.toggle("done",e.target.checked);
+});
+
+try{const v=localStorage.getItem("br_req");if(v)$("#req").value=v}catch{}
+updateCounter();
+</script>
+</body>
+</html>
