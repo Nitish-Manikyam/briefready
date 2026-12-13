@@ -104,7 +104,7 @@ mark.pulse{box-shadow:0 0 0 2px var(--ink)}
 <div id="out"><div class="panel empty">Your draft brief will appear here. Every line stays editable.</div></div>
 </main>
 <div class="toast" id="toast" role="status"></div>
-<script src="./engine.js?v=2"></script>
+<script src="./engine.js?v=3"></script>
 <script>
 const MIN_CHARS=15,MAX_CHARS=6000,API_TIMEOUT_MS=14000;
 const $=s=>document.querySelector(s);
@@ -143,11 +143,27 @@ $("#s1").disabled=busy;
 $("#s2").disabled=busy;
 }
 
+function isWordChar(ch){return Boolean(ch&&/[A-Za-z0-9_]/.test(ch));}
+
+function findWholeQuoteIndex(text,quote){
+if(typeof quote!=="string"||!quote)return -1;
+const needLeft=isWordChar(quote[0]),needRight=isWordChar(quote[quote.length-1]);
+let pos=0;
+while(pos<=text.length-quote.length){
+const idx=text.indexOf(quote,pos);
+if(idx<0)return -1;
+const leftOk=!needLeft||!isWordChar(text[idx-1]);
+const rightOk=!needRight||!isWordChar(text[idx+quote.length]);
+if(leftOk&&rightOk)return idx;
+pos=idx+1;
+}
+return -1;
+}
+
 function buildHighlightedOriginal(text,confirmed,unclear){
 const spans=[];
 const add=(quote,kind)=>{
-if(typeof quote!=="string"||!quote)return;
-const idx=text.indexOf(quote);
+const idx=findWholeQuoteIndex(text,quote);
 if(idx<0)return;
 spans.push({start:idx,end:idx+quote.length,kind,quote});
 };

@@ -16,16 +16,23 @@
   };
 
   const VAGUE = [
-    [/\b(nice|good|great|beautiful|modern|clean|simple|sleek|cool|premium|professional|attractive|catchy|stylish|aesthetic)\b/gi, "Subjective style word", w => `What does “${w}” look like to you? Can you share 2–3 sites or apps you like?`],
-    [/\b(fast|quick|quickly|smooth|responsive|scalable|robust|secure|reliable)\b/gi, "Quality with no target", w => `How should we measure “${w}”? Is there a target such as load time or number of users?`],
-    [/\b(user[- ]friendly|intuitive|easy to use|easy|seamless)\b/gi, "Usability left undefined", w => `Who are the users, and what must they be able to do easily when they say “${w}”?`],
-    [/\bbudget(?:\s+is)?\s+(?:flexible|negotiable|open|tight|low|limited|not a big problem)\b|\b(cheap|affordable|low[- ]cost|reasonable(?:\s+budget)?|expensive|not a big problem|budget[- ]friendly|rough cost)\b/gi, "Budget is not a number", w => `What is the budget range, in a number, behind “${w}”?`],
-    [/\b(asap|soon|urgent|urgently|whenever|eventually|flexible|shortly|this\s+(?:week|month|year)|next\s+(?:week|month|year|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|by\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|(?:the\s+)?end\s+of\s+(?:the\s+)?(?:week|month)|eow|eom)|in\s+a\s+(?:few|couple(?:\s+of)?)\s+(?:days?|weeks?|months?)|before\s+the\s+\w+)\b/gi, "Timing is not a date", w => `What is the exact deadline behind “${w}”, and what happens if it is missed?`],
-    [/\b(like|similar to|inspired by)\s+[A-Z][\w.]*|\bsites? on [A-Z]\w+/g, "Refers to another product", w => `Which parts of “${w.trim()}” do you want copied, and which should be different?`],
-    [/\b(some|a few|several|many|lots of|various|etc\.?|and so on|stuff|things|features)\b/gi, "Vague quantity or scope", w => `Can you list exactly what “${w}” covers?`],
-    [/\b(maybe|might|perhaps|i think|not sure|probably|possibly|kind of|sort of|somehow|if possible|if needed|as needed|also)\b/gi, "Hedged or undecided", w => `Is “${w}” a firm requirement or only an idea?`],
-    [/\b(ai|smart|intelligent|advanced|latest|innovative|cutting[- ]edge)\b/gi, "Capability not defined", w => `What should “${w}” actually do, in one concrete example?`]
+    [/\b(nice|good|great|beautiful|modern|clean|simple|sleek|cool|premium|professional|attractive|catchy|stylish|aesthetic)\b/gi, "Subjective style word", terms => `What ${terms.length > 1 ? "do" : "does"} ${formatTerms(terms)} look like to you? Can you share 2–3 sites or apps you like?`],
+    [/\b(fast|quick|quickly|smooth|responsive|scalable|robust|secure|reliable)\b/gi, "Quality with no target", terms => `How should we measure ${formatTerms(terms)}? Is there a target such as load time or number of users?`],
+    [/\b(user[- ]friendly|intuitive|easy to use|easy|seamless)\b/gi, "Usability left undefined", terms => `Who are the users, and what must they be able to do easily when they say ${formatTerms(terms)}?`],
+    [/\bbudget(?:\s+is)?\s+(?:flexible|negotiable|open|tight|low|limited|not a big problem)\b|\b(cheap|affordable|low[- ]cost|reasonable(?:\s+budget)?|expensive|not a big problem|budget[- ]friendly|rough cost)\b/gi, "Budget is not a number", terms => `What is the budget range, in a number, behind ${formatTerms(terms)}?`],
+    [/\b(asap|soon|urgent|urgently|whenever|eventually|flexible|shortly|this\s+(?:week|month|year)|next\s+(?:week|month|year|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|by\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|(?:the\s+)?end\s+of\s+(?:the\s+)?(?:week|month)|eow|eom)|in\s+a\s+(?:few|couple(?:\s+of)?)\s+(?:days?|weeks?|months?)|before\s+the\s+[a-z]+(?:\s+season)?)\b/gi, "Timing is not a date", terms => `What is the exact deadline behind ${formatTerms(terms)}, and what happens if it is missed?`],
+    [/(?:\b(?:kind of|sort of)\s+)?\b(?:like|similar to|inspired by)\s+(?:the\s+)?sites?\s+on\s+[A-Z]\w+|(?:\b(?:kind of|sort of)\s+)?\b(?:like|similar to|inspired by)\s+[A-Z][\w.]*|\bsites?\s+on\s+[A-Z]\w+/g, "Refers to another product", terms => `Which parts of ${formatTerms(terms)} do you want copied, and which should be different?`],
+    [/\b(some|a few|several|many|lots of|various)\s+(?:ai\s+)?(?:features?|items?|pages?|things?|stuff|options?)\b|\b(ai|smart|intelligent|advanced|latest|innovative|cutting[- ]edge)\b/gi, "Capability not defined", terms => `What should ${formatTerms(terms)} actually do, in one concrete example?`],
+    [/\b(some|a few|several|many|lots of|various|etc\.?|and so on|stuff|things|features)\b/gi, "Vague quantity or scope", terms => `Can you list exactly what ${formatTerms(terms)} covers?`],
+    [/\b(maybe|might|perhaps|i think|not sure|probably|possibly|kind of|sort of|somehow|if possible|if needed|as needed)\b/gi, "Hedged or undecided", terms => `Is ${formatTerms(terms)} a firm requirement or only an idea?`]
   ];
+
+  function formatTerms(terms) {
+    const unique = [...new Set((Array.isArray(terms) ? terms : [terms]).map(t => `“${t}”`))];
+    if (unique.length <= 1) return unique[0] || "";
+    if (unique.length === 2) return `${unique[0]} and ${unique[1]}`;
+    return `${unique.slice(0, -1).join(", ")}, and ${unique[unique.length - 1]}`;
+  }
 
   const REQV = /\b(need|needs|want|must|should|require|required|will|include|support|allow|let|build|create|make|add|show|send|track|have|has|accept|pay|order|launch|book|booking)\b/i;
 
@@ -76,11 +83,13 @@
     {
       key: "pagesOrScope",
       label: "Pages or scope",
-      re: /(\b\d+[- ]pages?\b|\bpages?\b|\b(home|about|services?|pricing|contact|faq|blog|gallery|menu|catalogue|catalog|checkout|cart|profile|admin\s?panel|screens?|views?|modules?|sections?)\b|\bfor\s+\d+\s+(users?|students?|doctors?|photos?|products?|reps?|events?)\b|\bat\s+least\s+\d+\b|\bacross\s+\d+\b)/i
+      splitClauses: true,
+      re: /(\b\d+[- ]pages?\b|\bpages?\b|\b(home|about|services?|pricing|faq|blog|menu|catalogue|catalog|profile|admin\s?panel|screens?|views?|modules?|sections?)\b|\bcontact(?!\s+form)\b|\bfor\s+\d+\s+(users?|students?|doctors?|photos?|products?|reps?|events?)\b|\bat\s+least\s+\d+\b|\bacross\s+\d+\b)/i
     },
     {
       key: "keyFeatures",
       label: "Key features",
+      splitClauses: true,
       re: /\b(order|cart|checkout|pay|payment|upi|razorpay|stripe|paypal|gallery|contact\s?form|form|email|emails|sms|whatsapp|booking|book|appointment|slots?|reminders?|login|sign[- ]?in|register|registration|qr|ticket|upload|csv|excel|export|search|filter|track|dashboard|analytics|report|admin|notifications?|chat|chatbot|recommend)\b/i
     },
     {
@@ -111,9 +120,19 @@
     {
       key: "platformOrHosting",
       label: "Platform or hosting",
-      re: /\b(web|website|android|ios|iphone|ipad|mobile|desktop|pwa|browser|webflow|wordpress|shopify|static\s+html|react|next\.?js|host|hosting|hosted|domain|server|cloud|aws|vercel|netlify|github\s+pages)\b/i
+      re: /\b(android|ios|iphone|ipad|mobile\s+app|desktop|pwa|webflow|wordpress|shopify|static\s+html|react|next\.?js|host|hosting|hosted|domain|server|cloud|aws|vercel|netlify|github\s+pages)\b/i
     }
   ];
+
+  function extractClauses(display, re) {
+    const parts = display
+      .split(/\s*,\s*(?:and\s+)?|\s*;\s*/)
+      .map(p => p.trim().replace(/^and\s+/i, "").replace(/\.$/, "").trim())
+      .filter(Boolean);
+    if (parts.length <= 1) return [display];
+    const matching = parts.filter(p => re.test(p));
+    return matching.length > 0 ? matching : [display];
+  }
 
   // Built strictly from confirmed items; never reads unclear, missing, or guesses.
   function buildDraftBrief(confirmed) {
@@ -129,10 +148,13 @@
         if (!display) continue;
         const haystack = `${text} ${quote}`;
         if (field.re.test(haystack)) {
-          const norm = display.toLowerCase();
-          if (!seen.has(norm)) {
-            seen.add(norm);
-            matched.push(display);
+          const candidates = field.splitClauses ? extractClauses(display, field.re) : [display];
+          for (const candidate of candidates) {
+            const norm = candidate.toLowerCase();
+            if (!seen.has(norm)) {
+              seen.add(norm);
+              matched.push(candidate);
+            }
           }
         }
       }
@@ -164,6 +186,16 @@
     const confirmed = [];
     const unclear = [];
     const missing = [];
+    const groupedQuestions = [];
+    const seenQuestions = new Set();
+
+    const addQuestion = q => {
+      const key = String(q || "").trim().toLowerCase();
+      if (key && !seenQuestions.has(key)) {
+        seenQuestions.add(key);
+        groupedQuestions.push(q.trim());
+      }
+    };
 
     split(input).forEach(s => {
       const matchedRanges = [];
@@ -182,14 +214,24 @@
             index: start,
             quote: term,
             why,
-            question: ask(term)
+            askFn: ask,
+            question: ask([term])
           });
         }
       }
 
       sentenceUnclear.sort((a, b) => a.index - b.index);
+      const byCategory = new Map();
       for (const u of sentenceUnclear) {
         unclear.push({ quote: u.quote, why: u.why, question: u.question });
+        if (!byCategory.has(u.why)) {
+          byCategory.set(u.why, { askFn: u.askFn, terms: [] });
+        }
+        byCategory.get(u.why).terms.push(u.quote);
+      }
+
+      for (const group of byCategory.values()) {
+        addQuestion(group.askFn(group.terms));
       }
 
       if (sentenceUnclear.length === 0) {
@@ -201,8 +243,16 @@
       }
     });
 
+    const hasBudgetUnclear = unclear.some(u => u.why === "Budget is not a number");
+    const hasTimingUnclear = unclear.some(u => u.why === "Timing is not a date");
+
     MISS.forEach(([topic, re, question]) => {
-      if (!re.test(input)) missing.push({ topic, question });
+      if (!re.test(input)) {
+        missing.push({ topic, question });
+        if (topic === "Budget" && hasBudgetUnclear) return;
+        if (topic === "Deadline" && hasTimingUnclear) return;
+        addQuestion(question);
+      }
     });
 
     const seen = new Set();
@@ -211,18 +261,12 @@
     });
     GEN.forEach(i => seen.add(i));
 
-    const deliverables = [...seen];
-    const questions = [
-      ...unclear.map(x => x.question),
-      ...missing.map(x => x.question)
-    ];
-
     return {
       confirmed,
       unclear,
       missing,
-      deliverables,
-      questions,
+      deliverables: [...seen],
+      questions: groupedQuestions,
       mode: "rules"
     };
   }
@@ -232,6 +276,7 @@
     VAGUE,
     REQV,
     CONCRETE_DETAIL,
+    HEDGED,
     MISS,
     DELIV,
     GEN,
