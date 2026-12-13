@@ -78,6 +78,7 @@
     {
       key: "projectType",
       label: "Project type or deliverable",
+      splitClauses: true,
       re: /\b(website|web\s?app|mobile\s?app|android\s?app|ios\s?app|app|portfolio|landing\s?page|e-?commerce|online\s?store|shop|portal|dashboard|platform|crm|cms|blog|saas|microsite|redesign|prototype|mvp)\b/i
     },
     {
@@ -100,6 +101,7 @@
     {
       key: "deadline",
       label: "Deadline",
+      splitClauses: true,
       re: /\b(\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\s+\d{1,2}|\d{4}-\d{2}-\d{2}|(?:before|by|until|in)\s+(?:\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*(?:\s+\d{1,2})?|\d+\s+(?:week|month|day)s?)|within\s+\d+\s+(?:week|month|day)s?|\d+\s+(?:week|month|day)s?)\b/i
     },
     {
@@ -110,6 +112,7 @@
     {
       key: "budget",
       label: "Budget",
+      splitClauses: true,
       re: /(₹|\$|€|£|\brs\.?\s*\d|\d[\d,]*\s*(?:inr|usd|eur|gbp|k)\b|\bbudget\s+(?:is|of)\s+[^\s]*\d|\bfixed\s+(?:price|fee|budget)\b)/i
     },
     {
@@ -126,7 +129,7 @@
 
   function extractClauses(display, re) {
     const parts = display
-      .split(/\s*,\s*(?:and\s+)?|\s*;\s*/)
+      .split(/\s*,\s+(?:and\s+)?|\s*;\s*/)
       .map(p => p.trim().replace(/^and\s+/i, "").replace(/\.$/, "").trim())
       .filter(Boolean);
     if (parts.length <= 1) return [display];
@@ -170,10 +173,21 @@
     });
   }
 
+  const ABBREV_END = /\b(?:Rs|Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|No|vs|etc|approx|e\.g|i\.e)\.$/i;
+
   function split(t) {
     const out = [];
     String(t || "").split(/\n+/).forEach(line => {
-      line.split(/(?<=[.!?])\s+/).forEach(s => {
+      const rawParts = line.split(/(?<=[.!?])\s+/);
+      const merged = [];
+      for (const part of rawParts) {
+        if (merged.length > 0 && ABBREV_END.test(merged[merged.length - 1].trim())) {
+          merged[merged.length - 1] = merged[merged.length - 1] + " " + part;
+        } else {
+          merged.push(part);
+        }
+      }
+      merged.forEach(s => {
         const trimmed = s.trim();
         if (trimmed.length > 3) out.push(trimmed);
       });

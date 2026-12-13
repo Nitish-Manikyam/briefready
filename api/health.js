@@ -23,8 +23,12 @@ module.exports = async function handler(req, res) {
     return;
   }
 
-  const url = new URL(req.url || "/", "http://localhost");
-  const wantProbe = url.searchParams.get("probe") === "ai";
+  let wantProbe = false;
+  try {
+    const url = new URL(req.url || "/", "http://localhost");
+    wantProbe = url.searchParams.get("probe") === "ai";
+  } catch {}
+
   const payload = {
     ok: true,
     service: "briefready",
@@ -34,12 +38,42 @@ module.exports = async function handler(req, res) {
 
   if (wantProbe && aiConfigured) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
+    const timer = setTimeout(() => controller.abort(), 8000);
+    const probeText = "Need a 2-page static website by 20 January for $500.";
     try {
       const models = await _internal.discoverFlashModels(apiKey, controller.signal);
+      const testModel = (process.env.GEMINI_MODEL && process.env.GEMINI_MODEL.trim()) || models[0] || _internal.DEFAULT_MODEL;
+      const t0 = Date.now();
+      let genDiag;
+      try {
+        const parsed = await _internal.callGeminiModel({
+          apiKey,
+          model: testModel,
+          text: probeText,
+          signal: controller.signal
+        });
+        const verified = _internal.verifyAnalysis(parsed, probeText);
+        genDiag = {
+          model: testModel,
+          ms: Date.now() - t0,
+          ok: verified.ok,
+          reason: verified.ok ? "verified" : verified.reason
+        };
+      } catch (err) {
+        genDiag = {
+          model: testModel,
+          ms: Date.now() - t0,
+          ok: false,
+          status: err && err.status ? err.status : null,
+          error: err && err.message ? err.message : "unknown",
+          apiError: err && err.apiError ? err.apiError : undefined
+        };
+      }
+
       payload.probe = {
         reachable: models.length > 0,
-        flashModels: models.slice(0, 6)
+        flashModels: models.slice(0, 8),
+        generateTest: genDiag
       };
     } catch (err) {
       payload.probe = {

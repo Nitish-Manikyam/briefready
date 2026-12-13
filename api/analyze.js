@@ -410,12 +410,13 @@ async function discoverFlashModels(apiKey, signal, fetchImpl = fetch) {
     .map(m => m.name.replace(/^models\//, ""))
     .sort((a, b) => {
       const rank = name => {
-        if (/^gemini-3/i.test(name) && !/lite/i.test(name)) return 1;
+        if (/^gemini-3\.8-flash$/i.test(name)) return 1;
         if (/^gemini-2\.5-flash$/i.test(name)) return 2;
-        if (/^gemini-2\.5-flash/i.test(name) && !/lite/i.test(name)) return 3;
-        if (/lite/i.test(name)) return 4;
-        if (/^gemini-2\.0-flash$/i.test(name)) return 5;
-        return 6;
+        if (/^gemini-3\./i.test(name) && !/preview|lite/i.test(name)) return 3;
+        if (/^gemini-2\.5-flash/i.test(name) && !/lite/i.test(name)) return 4;
+        if (/lite/i.test(name)) return 5;
+        if (/^gemini-2\.0-flash$/i.test(name)) return 6;
+        return 7;
       };
       return rank(a) - rank(b);
     });
@@ -427,7 +428,7 @@ async function discoverFlashModels(apiKey, signal, fetchImpl = fetch) {
   return flashNames;
 }
 
-async function callGeminiModel({ apiKey, model, text, signal, useSchema = true, fetchImpl = fetch }) {
+async function callGeminiModel({ apiKey, model, text, signal, useSchema = true, useThinkingConfig = true, fetchImpl = fetch }) {
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
   const generationConfig = {
@@ -436,6 +437,13 @@ async function callGeminiModel({ apiKey, model, text, signal, useSchema = true, 
   };
   if (useSchema) {
     generationConfig.responseSchema = RESPONSE_SCHEMA;
+  }
+  if (useThinkingConfig) {
+    if (/^gemini-2\.5/i.test(model)) {
+      generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    } else if (/^gemini-3/i.test(model)) {
+      generationConfig.thinkingConfig = { thinkingLevel: "MINIMAL" };
+    }
   }
 
   const payload = {
@@ -466,8 +474,14 @@ async function callGeminiModel({ apiKey, model, text, signal, useSchema = true, 
   });
 
   if (!response.ok) {
+    let apiError = "";
+    try {
+      const errJson = await response.json();
+      apiError = (errJson && errJson.error && errJson.error.message) ? String(errJson.error.message).slice(0, 160) : "";
+    } catch {}
     const err = new Error(`GEMINI_HTTP_${response.status}`);
     err.status = response.status;
+    err.apiError = apiError;
     throw err;
   }
 
@@ -558,7 +572,8 @@ async function handler(req, res) {
           model,
           text: validation.text,
           signal: controller.signal,
-          useSchema: true
+          useSchema: true,
+          useThinkingConfig: true
         });
         break;
       } catch (err) {
@@ -569,7 +584,8 @@ async function handler(req, res) {
               model,
               text: validation.text,
               signal: controller.signal,
-              useSchema: false
+              useSchema: false,
+              useThinkingConfig: false
             });
             break;
           } catch (innerErr) {

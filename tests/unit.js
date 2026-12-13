@@ -176,7 +176,7 @@ async function main() {
     assert(!s2Quotes.includes("kind of"), "Should group 'kind of like the sites on Squarespace' instead of bare 'kind of'");
     assert(s2Quotes.some(q => q.includes("squarespace")));
 
-    const salonReq = "We need a quick booking website for our salon with WhatsApp reminders and nice modern design. Launch next month, launch by Friday, reasonable budget.";
+    const salonReq = "We need a quick booking website for our salon with WhatsApp reminders and nice modern design. Launch next month, budget Rs. 30,000, launch by Friday, reasonable budget.";
     const salonOut = analyse(salonReq);
     const salonUnclear = salonOut.unclear.map(u => u.quote.toLowerCase());
     assert(salonUnclear.includes("quick"), "Should flag 'quick'");
@@ -186,8 +186,9 @@ async function main() {
     assert(salonUnclear.includes("by friday"), "Should flag relative date 'by Friday'");
     assert(salonUnclear.includes("reasonable budget"), "Should flag 'reasonable budget'");
 
-    assert.strictEqual(salonOut.confirmed.length, 1, "Should keep stated booking/WhatsApp sentence in confirmed");
+    assert.strictEqual(salonOut.confirmed.length, 2, "Should keep booking sentence and Rs. 30,000 sentence without splitting 'Rs.'");
     assert(salonOut.confirmed[0].quote.includes("booking website"));
+    assert(salonOut.confirmed[1].quote.includes("Rs. 30,000"));
     assert(salonOut.deliverables.some(d => /booking/i.test(d)), "Should include booking deliverable");
     assert(salonOut.deliverables.some(d => /whatsapp|reminder/i.test(d)), "Should include reminder deliverable");
 
@@ -196,7 +197,7 @@ async function main() {
     );
     assert(salonBrief["Key features"].includes("WhatsApp reminders"));
     assert.strictEqual(salonBrief["Deadline"], "To be confirmed");
-    assert.strictEqual(salonBrief["Budget"], "To be confirmed");
+    assert.strictEqual(salonBrief["Budget"], "budget Rs. 30,000");
   });
 
   await test("validateInput rejects missing, too short, and over-6000-char text", () => {
