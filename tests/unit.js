@@ -376,13 +376,15 @@ async function main() {
     assert.strictEqual(checkRateLimit("1.2.3.4", t0 + 61000, store).allowed, true);
   });
 
-  await test("Frontend HTML wires Draft brief section, Confirmed-only checklist, Suggested section, whole-word quote highlight, and Markdown export", () => {
+  await test("Frontend HTML wires Draft brief section, Confirmed-only checklist, Suggested section, ARIA attributes, whole-word quote highlight, and Markdown export", () => {
     const html = fs.readFileSync(path.join(__dirname, "../public/index.html"), "utf8");
     assert(html.includes("<h2>Draft brief</h2>"));
     assert(html.includes("buildDraftBrief(confirmed)"));
     assert(html.includes("buildDeliverables(confirmed,unclear,missing,deliverables)"));
     assert(html.includes("<h2>Suggested, not confirmed by the client</h2>"));
     assert(!html.includes('g("sug"'));
+    assert(html.includes('role="textbox"'));
+    assert(html.includes('role="status" aria-label="Draft mode:'));
     assert(html.includes("findWholeQuoteIndex"));
     assert(html.includes("## Draft brief\\n"));
     assert(html.includes("To be confirmed"));

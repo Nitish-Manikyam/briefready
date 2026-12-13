@@ -224,6 +224,7 @@
     {
       key: "definitionOfDone",
       label: "Definition of done",
+      splitClauses: true,
       re: /\b(approval|sign[- ]?off|final\s+approval|definition\s+of\s+done|acceptance|kpi|success\s+measure|goal|target|increase|reduce|\d+\s?%|handover|source\s+code|testing|live\s+on|tested\s+on)\b/i
     },
     {
@@ -235,11 +236,13 @@
     {
       key: "revisions",
       label: "Revisions",
+      splitClauses: true,
       re: /\b(revisions?|rounds?\s+of\s+(?:feedback|revisions?|changes?|edits?)|iterations?|re-?works?|edits?\s+included)\b/i
     },
     {
       key: "platformOrHosting",
       label: "Platform or hosting",
+      splitClauses: true,
       re: /\b(android|ios|iphone|ipad|mobile\s+app|desktop|pwa|webflow|wordpress|shopify|static\s+html|react|next\.?js|host|hosting|hosted|domain|server|cloud|aws|vercel|netlify|github\s+pages)\b/i
     }
   ];
