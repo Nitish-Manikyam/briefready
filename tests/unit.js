@@ -388,6 +388,10 @@ async function main() {
     assert(html.includes("findWholeQuoteIndex"));
     assert(html.includes("## Draft brief\\n"));
     assert(html.includes("To be confirmed"));
+    const timeoutMatch = html.match(/API_TIMEOUT_MS=(\d+)/);
+    assert(timeoutMatch && Number(timeoutMatch[1]) >= 19000, "Frontend API_TIMEOUT_MS must allow >= 19s for 18s server timeout");
+    assert(html.includes('id="loading-note"') && html.includes("Analysis in progress"));
+    assert(html.includes("Analyzing request…") && html.includes("controller.abort()"));
   });
 
   const server = createAppServer();
@@ -698,6 +702,102 @@ async function main() {
         console.error = prevError;
         if (prevKey === undefined) delete process.env.GEMINI_API_KEY;
         else process.env.GEMINI_API_KEY = prevKey;
+      }
+    });
+
+    await test("POST /api/analyze defaults to 18s total / 8s per-attempt timeout and uses second model when slow first attempt aborts", async () => {
+      assert.strictEqual(analyzeHandler._internal.GEMINI_TIMEOUT_MS, 18000);
+      assert.strictEqual(analyzeHandler._internal.ATTEMPT_TIMEOUT_MS, 8000);
+
+      ipWindows.clear();
+      resetModelCache();
+      const prevKey = process.env.GEMINI_API_KEY;
+      const prevTotal = process.env.GEMINI_TIMEOUT_MS;
+      const prevAttempt = process.env.GEMINI_ATTEMPT_TIMEOUT_MS;
+      const prevFetch = global.fetch;
+
+      process.env.GEMINI_API_KEY = "test-fake-key-never-real";
+      process.env.GEMINI_TIMEOUT_MS = "500";
+      process.env.GEMINI_ATTEMPT_TIMEOUT_MS = "80";
+
+      const sampleInput = "Need a 3-page static site in HTML with a contact form by 20 December.";
+      const attemptedModels = [];
+      let firstAttemptAborted = false;
+
+      global.fetch = (url, opts) => {
+        const m = String(url).match(/\/models\/([^:]+):generateContent/);
+        const model = m ? decodeURIComponent(m[1]) : String(url);
+        attemptedModels.push(model);
+
+        if (model === "gemini-2.5-flash") {
+          assert(opts && opts.signal instanceof AbortSignal, "Expected AbortSignal on first attempt");
+          return new Promise((resolve, reject) => {
+            const onAbort = () => {
+              firstAttemptAborted = true;
+              reject(opts.signal.reason || new Error("Aborted slow first attempt"));
+            };
+            if (opts.signal.aborted) {
+              onAbort();
+            } else {
+              opts.signal.addEventListener("abort", onAbort, { once: true });
+            }
+          });
+        }
+
+        if (model === "gemini-2.5-flash-lite") {
+          assert(opts && opts.signal && !opts.signal.aborted, "Second attempt must still have remaining total budget");
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({
+              candidates: [
+                {
+                  content: {
+                    parts: [
+                      {
+                        text: JSON.stringify({
+                          confirmed: [
+                            { text: "3-page static HTML site", quote: "Need a 3-page static site in HTML" },
+                            { text: "Contact form", quote: "a contact form" }
+                          ],
+                          unclear: [],
+                          missing: [{ topic: "Budget", question: "What is your budget?" }],
+                          deliverables: ["3-page static HTML site"],
+                          questions: ["What is your budget?"]
+                        })
+                      }
+                    ]
+                  }
+                }
+              ]
+            })
+          });
+        }
+
+        return Promise.resolve({ ok: false, status: 404, json: async () => ({}) });
+      };
+
+      try {
+        const res = await request(
+          server,
+          "POST",
+          "/api/analyze",
+          { text: sampleInput },
+          { "x-forwarded-for": "203.0.113.12" }
+        );
+        assert.strictEqual(res.status, 200);
+        assert.strictEqual(res.json.mode, "ai");
+        assert.strictEqual(firstAttemptAborted, true, "Expected slow first model attempt to abort via per-attempt timeout");
+        assert.deepStrictEqual(attemptedModels, ["gemini-2.5-flash", "gemini-2.5-flash-lite"]);
+        assert.strictEqual(res.json.confirmed.length, 2);
+      } finally {
+        global.fetch = prevFetch;
+        if (prevKey === undefined) delete process.env.GEMINI_API_KEY;
+        else process.env.GEMINI_API_KEY = prevKey;
+        if (prevTotal === undefined) delete process.env.GEMINI_TIMEOUT_MS;
+        else process.env.GEMINI_TIMEOUT_MS = prevTotal;
+        if (prevAttempt === undefined) delete process.env.GEMINI_ATTEMPT_TIMEOUT_MS;
+        else process.env.GEMINI_ATTEMPT_TIMEOUT_MS = prevAttempt;
       }
     });
   } finally {
