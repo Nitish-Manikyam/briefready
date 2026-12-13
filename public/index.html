@@ -43,6 +43,11 @@ button:disabled{opacity:.65;cursor:not-allowed}
 .go{background:var(--acc);color:var(--accf);border-color:var(--acc);font-weight:600;padding:10px 20px}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
 .row small{color:var(--mute)}
+.loading-note{display:flex;align-items:center;gap:10px;margin:10px 0 0;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:.875rem;line-height:1.4}
+.loading-note[hidden]{display:none}
+.spinner{width:16px;height:16px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--acc);flex-shrink:0;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.spinner{animation:none;border-top-color:var(--acc);border-right-color:var(--acc)}}
 .privacy{margin:14px 0 0;font-size:.8125rem;color:var(--mute);line-height:1.45;border-top:1px solid var(--line);padding-top:10px}
 .noscript-note{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--unb);color:var(--ink);font-size:.875rem}
 .empty{color:var(--mute);padding:40px 12px;text-align:center}
@@ -100,6 +105,7 @@ mark.pulse{box-shadow:0 0 0 2px var(--ink)}
 </div>
 <div class="row"><button class="go" id="go" type="button">Draft the brief</button><button id="clr" type="button">Clear</button></div>
 <div class="row"><small>Try an example:</small><button id="s1" type="button">Restaurant app</button><button id="s2" type="button">Portfolio site</button></div>
+<div id="loading-note" class="loading-note" role="status" aria-live="polite" hidden><span class="spinner" aria-hidden="true"></span><span>Analysis in progress — reviewing the request with AI (automatic fallback ready if needed)…</span></div>
 <p class="privacy">No login required. Requests are sent to the Gemini API to draft the brief (with verified verbatim quotes and a local rule-based fallback) and are not stored by BriefReady.</p>
 <noscript><div class="noscript-note">JavaScript is turned off in your browser. Enable JavaScript to draft briefs, edit sections, and export Markdown.</div></noscript>
 </div>
@@ -108,7 +114,7 @@ mark.pulse{box-shadow:0 0 0 2px var(--ink)}
 <div class="toast" id="toast" role="status"></div>
 <script src="./engine.js?v=7"></script>
 <script>
-const MIN_CHARS=15,MAX_CHARS=6000,API_TIMEOUT_MS=14000;
+const MIN_CHARS=15,MAX_CHARS=6000,API_TIMEOUT_MS=19500;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const E=(t,c="",f="t",label="Editable text")=>`<span class="${c}" contenteditable="true" role="textbox" aria-label="${esc(label)}" data-f="${f}">${esc(t||"")}</span>`;
@@ -138,9 +144,11 @@ return {raw,trimmed:raw.trim(),len,trimmedLen,over};
 function setLoading(busy){
 isDrafting=busy;
 const goBtn=$("#go");
+const loadingNote=$("#loading-note");
 goBtn.disabled=busy;
 goBtn.setAttribute("aria-busy",busy?"true":"false");
-goBtn.textContent=busy?"Reading the request…":"Draft the brief";
+goBtn.textContent=busy?"Analyzing request…":"Draft the brief";
+if(loadingNote)loadingNote.hidden=!busy;
 $("#s1").disabled=busy;
 $("#s2").disabled=busy;
 }

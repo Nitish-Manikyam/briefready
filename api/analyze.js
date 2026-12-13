@@ -3,7 +3,8 @@
 const MIN_CHARS = 15;
 const MAX_CHARS = 6000;
 const MAX_BODY_BYTES = 64 * 1024;
-const GEMINI_TIMEOUT_MS = 12000;
+const GEMINI_TIMEOUT_MS = 18000;
+const ATTEMPT_TIMEOUT_MS = 8000;
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const RATE_LIMIT_MAX = 10;
 const DEFAULT_MODEL = "gemini-2.5-flash";
@@ -490,6 +491,16 @@ async function callGeminiModel({ apiKey, model, text, signal, useSchema = true, 
   return extractGeminiJson(data);
 }
 
+function resolvePositiveInt(val, fallback) {
+  const n = Number(val);
+  return Number.isFinite(n) && n >= 50 ? Math.floor(n) : fallback;
+}
+
+function createAttemptSignal(totalSignal, remainingMs, attemptTimeoutMs) {
+  const sliceMs = Math.max(50, Math.min(attemptTimeoutMs, remainingMs));
+  return AbortSignal.any([totalSignal, AbortSignal.timeout(sliceMs)]);
+}
+
 function sendJson(res, status, data, extraHeaders = {}) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -552,9 +563,14 @@ async function handler(req, res) {
     "gemini-3.5-flash-lite"
   ].filter((m, idx, arr) => m && arr.indexOf(m) === idx);
 
+  const totalTimeoutMs = resolvePositiveInt(process.env.GEMINI_TIMEOUT_MS, GEMINI_TIMEOUT_MS);
+  const attemptTimeoutMs = resolvePositiveInt(process.env.GEMINI_ATTEMPT_TIMEOUT_MS, ATTEMPT_TIMEOUT_MS);
+  const minAttemptBudgetMs = Math.min(1500, Math.max(50, Math.floor(totalTimeoutMs * 0.1)));
+
   const controller = new AbortController();
   const startedAt = Date.now();
-  const timer = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
+  const remainingMs = () => totalTimeoutMs - (Date.now() - startedAt);
+  const timer = setTimeout(() => controller.abort(), totalTimeoutMs);
 
   try {
     let parsed = null;
@@ -562,7 +578,7 @@ async function handler(req, res) {
     let discoveredTried = false;
 
     const queue = [...initialQueue];
-    while (queue.length > 0 && !controller.signal.aborted && Date.now() - startedAt < GEMINI_TIMEOUT_MS - 1500) {
+    while (queue.length > 0 && !controller.signal.aborted && remainingMs() >= minAttemptBudgetMs) {
       const model = queue.shift();
       if (!model || tried.has(model)) continue;
       tried.add(model);
@@ -572,19 +588,19 @@ async function handler(req, res) {
           apiKey,
           model,
           text: validation.text,
-          signal: controller.signal,
+          signal: createAttemptSignal(controller.signal, remainingMs(), attemptTimeoutMs),
           useSchema: true,
           useThinkingConfig: true
         });
         break;
       } catch (err) {
-        if (err && err.status === 400 && !controller.signal.aborted && Date.now() - startedAt < GEMINI_TIMEOUT_MS - 2000) {
+        if (err && err.status === 400 && !controller.signal.aborted && remainingMs() >= minAttemptBudgetMs) {
           try {
             parsed = await callGeminiModel({
               apiKey,
               model,
               text: validation.text,
-              signal: controller.signal,
+              signal: createAttemptSignal(controller.signal, remainingMs(), attemptTimeoutMs),
               useSchema: false,
               useThinkingConfig: false
             });
@@ -594,10 +610,13 @@ async function handler(req, res) {
           }
         }
 
-        if (err && err.status === 404 && !discoveredTried && !controller.signal.aborted && Date.now() - startedAt < GEMINI_TIMEOUT_MS - 2500) {
+        if (err && err.status === 404 && !discoveredTried && !controller.signal.aborted && remainingMs() >= minAttemptBudgetMs) {
           discoveredTried = true;
           try {
-            const liveModels = await discoverFlashModels(apiKey, controller.signal);
+            const liveModels = await discoverFlashModels(
+              apiKey,
+              createAttemptSignal(controller.signal, remainingMs(), attemptTimeoutMs)
+            );
             for (const lm of liveModels) {
               if (!tried.has(lm) && !queue.includes(lm)) {
                 queue.unshift(lm);
@@ -629,6 +648,7 @@ handler._internal = {
   MIN_CHARS,
   MAX_CHARS,
   GEMINI_TIMEOUT_MS,
+  ATTEMPT_TIMEOUT_MS,
   RATE_LIMIT_MAX,
   RATE_LIMIT_WINDOW_MS,
   DEFAULT_MODEL,
@@ -643,6 +663,7 @@ handler._internal = {
   extractGeminiJson,
   discoverFlashModels,
   callGeminiModel,
+  createAttemptSignal,
   ipWindows,
   resetModelCache: () => {
     cachedModels = null;
