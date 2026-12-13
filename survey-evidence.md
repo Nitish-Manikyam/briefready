@@ -3,7 +3,7 @@
 ## Method
 - A short form with 6 questions: four about the respondent's experience with unclear project requests (Part A) and two about trying BriefReady (Part B).
 - **5 respondents:** a freelance designer, a college project student, a web development team member, a freelance developer and a college hackathon participant.
-- Responses are anonymous. Stored by the team at: [TODO: where the raw responses are kept, e.g. form export or screenshots].
+- Responses are anonymous. Collected in a form export and held by Nitish A R.
 - **Limits:** this is a small convenience sample, not a representative one. We report counts, not percentages, and make no claim of statistical significance.
 
 ## Part A: is the problem real?
