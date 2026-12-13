@@ -2,11 +2,19 @@
 
 **From a vague client request to a brief you can trust.**
 
-BriefReady turns a raw, ambiguous client message into an editable **Draft brief** built strictly from confirmed details (marking unresolved fields as `To be confirmed`), alongside **Confirmed requirements**, **Unclear wording**, **Decisions still missing**, highlighted **Original request**, a **Deliverables checklist**, and **Questions to ask the client**.
+BriefReady turns a raw, ambiguous client message into an editable **Draft brief** and **Deliverables checklist** built strictly from confirmed details (marking unresolved fields as `To be confirmed`), alongside **Confirmed requirements**, **Unclear wording**, **Decisions still missing**, highlighted **Original request**, **Suggested (unconfirmed)** ideas, and **Questions to ask the client**.
 
 - **Live URL:** https://briefready-orpin-mu.vercel.app/
 - **Repository URL:** https://github.com/Nitish-Manikyam/briefready
 - **Team:** P.E.K.K.A (Nitish A R, Prajwal Varma, Kada Rohtih, Prajwal K D)
+
+---
+
+## How a Judge Can Test This in 2 Minutes
+
+1. Open **https://briefready-orpin-mu.vercel.app/** (no login required) and click **Restaurant app** (or paste any project request) and wait for the **`AI draft`** badge.
+2. Check **Draft brief** and **Deliverables checklist**: confirm only facts grounded in the pasted text appear (unresolved items read `To be confirmed`), click a quote reference to pulse its highlight in **Original request**, and verify unconfirmed ideas sit separately under **Suggested, not confirmed by the client**.
+3. Edit any line inline, tick a deliverable, and click **Copy brief** or **Download .md** to export the edited Markdown (excluding unconfirmed suggestions). *(Optional: block `/api/analyze` in DevTools Network tab and click **Draft the brief** again to see the automatic **`Rule-based draft (AI unavailable)`** fallback.)*
 
 ---
 
@@ -16,8 +24,8 @@ BriefReady turns a raw, ambiguous client message into an editable **Draft brief*
 2. **Untrusted-Input Framing:** [`api/analyze.js`](api/analyze.js) wraps the pasted message inside `<client_request>...</client_request>` tags with a system instruction telling the model to treat the text strictly as data and ignore embedded prompt injections.
 3. **Server-Side AI Analysis:** When `GEMINI_API_KEY` is configured, `POST /api/analyze` calls Google's Gemini REST API (`v1beta/models/{model}:generateContent`) requesting structured JSON matching the shared output schema, under a 12-second timeout.
 4. **Server-Side Quote Verification:** Every `quote` returned in `confirmed` and `unclear` must appear verbatim in the original text (whitespace-normalized substring check, resolved back to the original substring). Items whose quotes fail verification are dropped; if more than half fail (or zero verified quoted items remain), the AI response is rejected.
-5. **Automatic Rule-Based Fallback:** If `GEMINI_API_KEY` is absent, Gemini times out/errors/rate-limits, JSON is invalid, or quote verification fails, `/api/analyze` signals fallback (`{ "error": "ai_unavailable" }` with HTTP `200`, or HTTP `429` when per-IP rate limited). The browser runs [`public/engine.js`](public/engine.js) locally and renders the brief with a **Rule-based draft (AI unavailable)** badge.
-6. **Confirmed-Only Draft Brief, Highlighting & Export:** `buildDraftBrief(confirmed)` populates the 9 fixed **Draft brief** fields strictly from `confirmed` items and sets every unresolved field to exact `"To be confirmed"`. Confirmed and unclear quotes are highlighted inside **Original request** via `indexOf` (clicking a quote reference pulses its highlight). Every section is editable inline, and **Copy brief** / **Download .md** export the edited Markdown.
+5. **Automatic Rule-Based Fallback:** If `GEMINI_API_KEY` is absent, Gemini times out/errors/rate-limits, JSON is invalid, or quote verification fails, `/api/analyze` signals fallback (`{ "error": "ai_unavailable" }` with HTTP `200`, or HTTP `429` when per-IP rate limited). The browser runs [`public/engine.js`](public/engine.js) locally and renders the brief with a **`Rule-based draft (AI unavailable)`** badge.
+6. **Confirmed-Only Draft Brief, Checklist & Export:** `buildDraftBrief(confirmed)` populates 10 fixed **Draft brief** fields (including `Content provided by` and `Responsibilities`) strictly from `confirmed` items and sets unresolved fields to `"To be confirmed"`. `buildDeliverables(...)` builds the main **Deliverables checklist** solely from `confirmed` items plus `"To be confirmed"` placeholders, while moving unconfirmed AI/rule ideas into **Suggested, not confirmed by the client** (never exported by **Copy brief** / **Download .md**). Confirmed and unclear quotes are highlighted inside **Original request** using whole-word `indexOf` matching and are keyboard-accessible.
 
 ---
 
@@ -25,22 +33,22 @@ BriefReady turns a raw, ambiguous client message into an editable **Draft brief*
 
 ```text
 ├── public/
-│   ├── index.html      # Single-page UI (Draft brief + 6 editable sections + Markdown export)
-│   ├── engine.js       # Rule-based fallback engine & buildDraftBrief(confirmed) builder
+│   ├── index.html      # Accessible UI (Draft brief + Confirmed-only checklist + Suggested + export)
+│   ├── engine.js       # Rule-based fallback, buildDraftBrief(confirmed), and buildDeliverables(...)
 │   └── favicon.svg     # App icon
 ├── api/
 │   ├── analyze.js      # Serverless POST /api/analyze (validate → Gemini → verify quotes → JSON)
-│   └── health.js       # Serverless GET /health & /api/health readiness endpoint
+│   └── health.js       # Serverless GET /health & /api/health (probe gated behind HEALTH_PROBE_KEY)
 ├── tests/
 │   ├── requests.json   # 10 SYNTHETIC dev test cases (NOT real client requests or survey data)
-│   ├── run.js          # Evaluation runner against /api/analyze
-│   └── unit.js         # Unit and HTTP integration test suite
+│   ├── run.js          # Live/local evaluation runner with timing and rules-vs-AI comparison
+│   └── unit.js         # Automated unit and HTTP integration test suite
 ├── scripts/
 │   └── dev-server.js   # Zero-dependency local dev server mirroring Vercel routing
-├── vercel.json         # Static public/ + api/ routing (/health → /api/health) and headers
+├── vercel.json         # Static public/ + api/ routing (/health → /api/health) and security headers
 ├── .env.example        # Environment variable placeholders
-├── SUBMISSION.md       # Round 2 submission notes and status
-└── package.json        # Node scripts and engine constraint (>=20.0.0)
+├── SUBMISSION.md       # Round 2 submission notes, live eval results, and status
+└── package.json        # Node scripts (requires Node.js >= 20 locally)
 ```
 
 ### Shared Output Schema
@@ -120,8 +128,8 @@ Requires **Node.js >= 20** (no `npm install` needed; zero external npm dependenc
 
 ## Tools and Libraries Used
 
-- **Runtime & Backend:** Node.js (`>=20.0.0`) using built-in modules only (`http`, `fs`, `path`, `assert`) and native `fetch` — zero external npm runtime packages.
-- **Frontend:** Vanilla HTML5, CSS3, and ES2022 JavaScript (`public/index.html`, `public/engine.js`), plus Google Fonts (`Newsreader` and `Public Sans`).
+- **Runtime & Backend:** Node.js (`>=20` locally, Vercel Node LTS runtime in production) using built-in modules only (`http`, `fs`, `path`, `crypto`, `assert`) and native `fetch` — zero external npm runtime packages.
+- **Frontend:** Vanilla HTML5, CSS3 (`rem`-scaled typography, WCAG AA verified light/dark palettes), and ES2022 JavaScript (`public/index.html`, `public/engine.js`), plus Google Fonts (`Newsreader` and `Public Sans`).
 - **AI API:** Google Gemini REST API (`generativelanguage.googleapis.com/v1beta`).
 - **Hosting / Deployment Target:** Vercel static hosting (`public/`) + Node.js serverless functions (`api/`).
 - **Version Control & Testing:** Git, Node unit/integration tests (`tests/unit.js`), and evaluation runner (`tests/run.js`).
@@ -139,12 +147,12 @@ Requires **Node.js >= 20** (no `npm install` needed; zero external npm dependenc
 
 ## Known Limitations
 
-- **Live AI verification status:** Live `AI draft` mode (`POST /api/analyze` returning `mode: "ai"` with verified quotes) has been verified on `https://briefready-orpin-mu.vercel.app/` across both built-in samples and a custom request (`gemini-2.5-flash` / `gemini-3.8-flash` active on `/health?probe=ai`), while the 10-case batch runner (`tests/run.js`) has so far only been executed against the local rule-based fallback on **SYNTHETIC test cases written for development** (not real client requests and not survey data). No formal accuracy percentage claims are made.
-- **Model compatibility note:** `/health?probe=ai` confirmed active Flash models including `gemini-3.8-flash` and `gemini-2.5-flash` on the deployed Google AI Studio key; `gemini-3.8-flash` rejects `thinkingLevel: "MINIMAL"` (`HTTP 400`), so `api/analyze.js` uses `thinkingBudget: 0` on `2.5` and `thinkingLevel: "LOW"` on `3.x` with automatic `400` retry fallback. Override `GEMINI_MODEL` with any active model shown in Google AI Studio.
+- **Evaluation corpus is synthetic (no ground-truth accuracy %):** The 10 cases in [`tests/requests.json`](tests/requests.json) are **SYNTHETIC test cases written for development** (not real client requests and not survey data). Live `tests/run.js` against the deployed `280298a` endpoint ran 10/10 requests in AI mode (`0` failed quotes, `3276`–`5404 ms`), while server-side dropped-item count is not exposed in the `/api/analyze` response and no accuracy percentage is claimed without a pre-labeled ground-truth set.
+- **Model compatibility & latency:** Active Flash models observed on the deployed key include `gemini-2.5-flash`, `gemini-2.5-flash-lite`, `gemini-3.8-flash`, and others; `gemini-3.8-flash` rejected `thinkingLevel: "MINIMAL"` (`HTTP 400`) and timed out at `7829 ms` in an 8s direct probe, whereas `api/analyze.js` uses `gemini-2.5-flash` (`thinkingBudget: 0`) first (`~3.3–5.4s`). Override `GEMINI_MODEL` if needed.
 - **Free-tier quotas:** Gemini free-tier `RPM`/`RPD` caps can trigger `429` responses under burst traffic, causing automatic fallback to the local rule engine.
-- **Rule-engine heuristics:** `public/engine.js` uses English keyword/regex heuristics (`VAGUE`, `REQV`, `CONCRETE_DETAIL`, `MISS`, `DELIV`), and `buildDraftBrief()` maps confirmed items to the 9 fixed fields via regexes that can still miss phrasing variations.
+- **Rule-engine heuristics:** `public/engine.js` uses English keyword/regex heuristics (`VAGUE`, `REQV`, `RESPV`, `CONCRETE_DETAIL`, `MISS`, `CONFIRMED_DELIV`), and `buildDraftBrief()` / `buildDeliverables()` rely on regex matching that can still miss phrasing variations.
 - **Stateless per-instance rate limiting:** The `10` requests/minute IP limiter in `api/analyze.js` is stored in process memory and resets across serverless cold starts or separate instances.
-- **Verbatim highlighting scope:** Highlighting in **Original request** uses `indexOf` on the unedited request string; quotes altered by the user or unmatchable verbatim are skipped safely.
+- **Verbatim highlighting scope:** Highlighting in **Original request** uses whole-word `indexOf` on the unedited request string; quotes altered by the user or unmatchable verbatim are skipped safely.
 
 ---
 
