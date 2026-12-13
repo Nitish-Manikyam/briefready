@@ -48,6 +48,7 @@ BriefReady turns a raw, ambiguous client message into an editable **Draft brief*
 ├── vercel.json         # Static public/ + api/ routing (/health → /api/health) and security headers
 ├── .env.example        # Environment variable placeholders
 ├── SUBMISSION.md       # Round 2 submission notes, live eval results, and status
+├── survey-evidence.md  # Anonymous 5-respondent user testing & survey evidence
 └── package.json        # Node scripts (requires Node.js >= 20 locally)
 ```
 
@@ -145,9 +146,20 @@ Requires **Node.js >= 20** (no `npm install` needed; zero external npm dependenc
 
 ---
 
+## User Testing and Survey Summary
+
+See [survey-evidence.md](survey-evidence.md) for the full anonymous 6-question survey notes (small convenience sample; counts reported rather than percentages, no claim of statistical significance).
+
+- **Respondents (5 total):** a freelance designer, a college project student, a web development team member, a freelance developer and a college hackathon participant. Raw responses stored by the team at: `[TODO: where the raw responses are kept, e.g. form export or screenshots]`.
+- **Part A (is the problem real?):** **4 of 5 respondents had received an unclear project request** (the fifth said their college and hackathon instructions are usually clear). Missing details among those 4: required features (`4`), pages or overall scope (`2`), deadline (`2`), budget (`2`), content or materials (`2`), and what counts as done (`2`; one more wrote `"expected final result"`). Resulting consequences: had to ask several follow-up questions (`3`), made assumptions and misunderstood expectations (`2`), some work had to be redone (`2`), and project took longer than expected (`2`).
+- **Part B (trying BriefReady):** **Ratings (out of 5):** `5, 5, 4, 3, 3` (average **4.0**, none rated it below 3). The two `3/5` ratings came from the respondent who had not faced the problem and from one who felt the tool did not fully grasp the technical side of the project. Feedback themes: questions or suggestions could be more specific, or tailored to the type of project (`2`); prioritise the most important missing requirements (`1`); did not fully understand the technical requirements (`1`); some flagged items may not be needed for every project (`1`).
+- **Limits & planned Round 3 focus:** Only 5 people responded (each tried the tool once, and respondents may have been friendly towards the team), and no respondent's pasted request has been added to our evaluation set yet (`tests/requests.json` remains synthetic). Planned (uncompleted) Round 3 work from feedback: making priority order of client questions more visible, tailoring questions to the project type, and reviewing over-flagging risk.
+
+---
+
 ## Known Limitations
 
-- **Evaluation corpus is synthetic (no ground-truth accuracy %):** The 10 cases in [`tests/requests.json`](tests/requests.json) are **SYNTHETIC test cases written for development** (not real client requests and not survey data). Live `tests/run.js` against the deployed `280298a` endpoint ran 10/10 requests in AI mode (`0` failed quotes, `3276`–`5404 ms`), while server-side dropped-item count is not exposed in the `/api/analyze` response and no accuracy percentage is claimed without a pre-labeled ground-truth set.
+- **Evaluation corpus is synthetic (no ground-truth accuracy %):** The 10 cases in [`tests/requests.json`](tests/requests.json) are **SYNTHETIC test cases written for development** (not real client requests and not survey data). Live `tests/run.js` (`--delay=13500`) against the deployed `dc7bfbf` endpoint completed 7/10 requests in AI mode (`3210`–`5208 ms`, avg `4157 ms`) and 3/10 (`req-05`, `req-06`, `req-09`) via rule-based fallback after hitting the 12-second server timeout (`12473`–`12580 ms`), with `0` failed quotes across all 10 cases. Server-side dropped-item count is not exposed in the `/api/analyze` response, and no accuracy percentage is claimed without a pre-labeled ground-truth set.
 - **Model compatibility & latency:** Active Flash models observed on the deployed key include `gemini-2.5-flash`, `gemini-2.5-flash-lite`, `gemini-3.8-flash`, and others; `gemini-3.8-flash` rejected `thinkingLevel: "MINIMAL"` (`HTTP 400`) and timed out at `7829 ms` in an 8s direct probe, whereas `api/analyze.js` uses `gemini-2.5-flash` (`thinkingBudget: 0`) first (`~3.3–5.4s`). Override `GEMINI_MODEL` if needed.
 - **Free-tier quotas:** Gemini free-tier `RPM`/`RPD` caps can trigger `429` responses under burst traffic, causing automatic fallback to the local rule engine.
 - **Rule-engine heuristics:** `public/engine.js` uses English keyword/regex heuristics (`VAGUE`, `REQV`, `RESPV`, `CONCRETE_DETAIL`, `MISS`, `CONFIRMED_DELIV`), and `buildDraftBrief()` / `buildDeliverables()` rely on regex matching that can still miss phrasing variations.
