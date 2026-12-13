@@ -4,8 +4,8 @@
 
 BriefReady turns a raw, ambiguous client message into an editable **Draft brief** built strictly from confirmed details (marking unresolved fields as `To be confirmed`), alongside **Confirmed requirements**, **Unclear wording**, **Decisions still missing**, highlighted **Original request**, a **Deliverables checklist**, and **Questions to ask the client**.
 
-- **Live URL:** _[TODO: add live Vercel URL after deployment]_
-- **Repository URL:** _[TODO: add public GitHub repo URL after push]_
+- **Live URL:** https://briefready-orpin-mu.vercel.app/
+- **Repository URL:** https://github.com/Nitish-Manikyam/briefready
 - **Team:** P.E.K.K.A (Nitish A R, Prajwal Varma, Kada Rohtih, Prajwal K D)
 
 ---
@@ -136,8 +136,8 @@ Requires **Node.js >= 20** (no `npm install` needed; zero external npm dependenc
 
 ## Known Limitations
 
-- **Live AI mode NOT yet tested:** No `GEMINI_API_KEY` has been configured in this environment yet, so AI mode has **not** been tested against the live Google Gemini API (and **no AI accuracy figures are claimed**). All 10 evaluation runs in [`tests/requests.json`](tests/requests.json) so far executed in **rule-based fallback** mode using **SYNTHETIC test cases written for development** (not real client requests and not survey data).
-- **Model names unconfirmed in live official docs:** Direct browsing of `https://ai.google.dev/gemini-api/docs/models` redirected to Google sign-in (`accounts.google.com`) in this environment, so `gemini-3.8-flash` and `gemini-3.5-flash-lite` could not be directly verified on the official docs page. Override `GEMINI_MODEL` with any active model shown in Google AI Studio.
+- **Live AI verification status:** Live `AI draft` mode (`POST /api/analyze` returning `mode: "ai"` with verified quotes) has been verified on `https://briefready-orpin-mu.vercel.app/` across both built-in samples and a custom request (`gemini-2.5-flash` / `gemini-3.8-flash` active on `/health?probe=ai`), while the 10-case batch runner (`tests/run.js`) has so far only been executed against the local rule-based fallback on **SYNTHETIC test cases written for development** (not real client requests and not survey data). No formal accuracy percentage claims are made.
+- **Model compatibility note:** `/health?probe=ai` confirmed active Flash models including `gemini-3.8-flash` and `gemini-2.5-flash` on the deployed Google AI Studio key; `gemini-3.8-flash` rejects `thinkingLevel: "MINIMAL"` (`HTTP 400`), so `api/analyze.js` uses `thinkingBudget: 0` on `2.5` and `thinkingLevel: "LOW"` on `3.x` with automatic `400` retry fallback. Override `GEMINI_MODEL` with any active model shown in Google AI Studio.
 - **Free-tier quotas:** Gemini free-tier `RPM`/`RPD` caps can trigger `429` responses under burst traffic, causing automatic fallback to the local rule engine.
 - **Rule-engine heuristics:** `public/engine.js` uses English keyword/regex heuristics (`VAGUE`, `REQV`, `CONCRETE_DETAIL`, `MISS`, `DELIV`), and `buildDraftBrief()` maps confirmed items to the 9 fixed fields via regexes that can still miss phrasing variations.
 - **Stateless per-instance rate limiting:** The `10` requests/minute IP limiter in `api/analyze.js` is stored in process memory and resets across serverless cold starts or separate instances.

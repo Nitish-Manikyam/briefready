@@ -46,12 +46,27 @@ module.exports = async function handler(req, res) {
       const t0 = Date.now();
       let genDiag;
       try {
-        const parsed = await _internal.callGeminiModel({
-          apiKey,
-          model: testModel,
-          text: probeText,
-          signal: controller.signal
-        });
+        let parsed;
+        try {
+          parsed = await _internal.callGeminiModel({
+            apiKey,
+            model: testModel,
+            text: probeText,
+            signal: controller.signal
+          });
+        } catch (err) {
+          if (err && err.status === 400) {
+            parsed = await _internal.callGeminiModel({
+              apiKey,
+              model: testModel,
+              text: probeText,
+              signal: controller.signal,
+              useThinkingConfig: false
+            });
+          } else {
+            throw err;
+          }
+        }
         const verified = _internal.verifyAnalysis(parsed, probeText);
         genDiag = {
           model: testModel,

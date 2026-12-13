@@ -74,12 +74,16 @@
     "Training or a short how-to guide"
   ];
 
+  const PROJECT_FEATURE_ONLY = /\b(?:must|should|will|can)\s+(?:support|allow|enable|send|include|pay|order|have\s+a\s+booking)\b/i;
+  const PROJECT_TYPE_EXPLICIT = /\b(?:app\s+is\s+for|website\s+(?:is\s+)?for|portfolio\s+website|booking\s+website|landing\s+page|e-?commerce|online\s+store|dashboard|portal|redesign|mvp|prototype)\b/i;
+
   const DRAFT_BRIEF_FIELDS = [
     {
       key: "projectType",
       label: "Project type or deliverable",
       splitClauses: true,
-      re: /\b(website|web\s?app|mobile\s?app|android\s?app|ios\s?app|app|portfolio|landing\s?page|e-?commerce|online\s?store|shop|portal|dashboard|platform|crm|cms|blog|saas|microsite|redesign|prototype|mvp)\b/i
+      re: /\b(website|web\s?app|mobile\s?app|android\s?app|ios\s?app|app|portfolio|landing\s?page|e-?commerce|online\s?store|shop|portal|dashboard|platform|crm|cms|blog|saas|microsite|redesign|prototype|mvp)\b/i,
+      guard: haystack => !PROJECT_FEATURE_ONLY.test(haystack) || PROJECT_TYPE_EXPLICIT.test(haystack)
     },
     {
       key: "pagesOrScope",
@@ -150,7 +154,7 @@
         const display = text || quote;
         if (!display) continue;
         const haystack = `${text} ${quote}`;
-        if (field.re.test(haystack)) {
+        if (field.re.test(haystack) && (!field.guard || field.guard(haystack))) {
           const candidates = field.splitClauses ? extractClauses(display, field.re) : [display];
           for (const candidate of candidates) {
             const norm = candidate.toLowerCase();

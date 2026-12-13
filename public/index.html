@@ -56,7 +56,8 @@ section.s{background:var(--card);border:1px solid var(--line);border-left-width:
 section.s h2{font:700 21px/1.2 Newsreader,Georgia,serif;margin:0 0 4px}
 section.s>p{margin:0 0 10px;color:var(--mute);font-size:14px}
 .k-b{border-left-color:var(--acc)}.k-c{border-left-color:var(--ok)}.k-u{border-left-color:var(--un)}.k-m{border-left-color:var(--mi)}.k-o,.k-d,.k-q{border-left-color:var(--ink)}
-.tbc{color:var(--mute);font-style:italic}
+.bf-val{display:block;font-size:15px;margin-top:2px;color:var(--ink);font-style:normal}
+.bf-val.tbc{color:var(--mute);font-style:italic}
 ul,ol{margin:0;padding:0;list-style:none}
 li{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}
 li:first-child{border-top:0}
@@ -78,7 +79,7 @@ mark{border-radius:3px;padding:1px 2px;color:inherit;transition:box-shadow .2s}
 mark.c{background:var(--okb)}mark.u{background:var(--unb)}
 mark.pulse{box-shadow:0 0 0 2px var(--ink)}
 .leg{display:flex;gap:14px;font-size:13px;color:var(--mute);margin-top:10px;flex-wrap:wrap}
-.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--acc);color:var(--accf);padding:10px 18px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100vw - 32px);text-align:center;z-index:100}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--acc);color:var(--accf);padding:10px 18px;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.35);opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100vw - 32px);text-align:center;z-index:100}
 .toast.on{opacity:1}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -104,7 +105,7 @@ mark.pulse{box-shadow:0 0 0 2px var(--ink)}
 <div id="out"><div class="panel empty">Your draft brief will appear here. Every line stays editable.</div></div>
 </main>
 <div class="toast" id="toast" role="status"></div>
-<script src="./engine.js?v=4"></script>
+<script src="./engine.js?v=5"></script>
 <script>
 const MIN_CHARS=15,MAX_CHARS=6000,API_TIMEOUT_MS=14000;
 const $=s=>document.querySelector(s);
@@ -231,13 +232,13 @@ const q=x&&x.quote?x.quote:"";
 const quoteSub=(q&&q!==txt)?`<span class="q quote-ref" title="Click to highlight in original request">“${esc(q)}”</span>`:"";
 return `<li data-quote="${esc(q)}"><div class="b">${E(txt)}${quoteSub}</div><button class="x" type="button" aria-label="Remove item">×</button></li>`;
 });
-const U=rows(unclear,x=>`<li data-quote="${esc(x&&x.quote)}"><div class="b">${E(x&&x.quote,"q quote-ref","t")}<span class="w">${esc(x&&x.why)}</span></div><button class="x" type="button" aria-label="Remove item">×</button></li>`);
+const U=rows(unclear,x=>`<li data-quote="${esc(x&&x.quote)}"><div class="b">${E(x&&x.quote,"q","t")}<span class="w quote-ref" title="Click to highlight in original request">${esc(x&&x.why)}</span></div><button class="x" type="button" aria-label="Remove item">×</button></li>`);
 const M=rows(missing,x=>`<li><div class="b"><strong contenteditable="true" data-f="t">${esc(x&&x.topic)}</strong><span class="q" contenteditable="true" data-f="a">${esc(x&&x.question)}</span></div><button class="x" type="button" aria-label="Remove item">×</button></li>`);
 const D=rows(deliverables,x=>`<li><input type="checkbox" aria-label="Done"><div class="b">${E(x)}</div><button class="x" type="button" aria-label="Remove item">×</button></li>`);
 const Q=rows(questions,x=>`<li><div class="b">${E(x)}</div><button class="x" type="button" aria-label="Remove item">×</button></li>`);
 
 const briefFields=buildDraftBrief(confirmed);
-const B=rows(briefFields,f=>`<li data-field="${esc(f.key)}"><div class="b"><strong data-f="t">${esc(f.label)}</strong><span class="q${f.isConfirmed?"":" tbc"}" contenteditable="true" data-f="v">${esc(f.value)}</span></div></li>`);
+const B=rows(briefFields,f=>`<li data-field="${esc(f.key)}"><div class="b"><strong data-f="t">${esc(f.label)}</strong><span class="bf-val${f.isConfirmed?"":" tbc"}" contenteditable="true" data-f="v">${esc(f.value)}</span></div></li>`);
 
 const origHtml=buildHighlightedOriginal(text,confirmed,unclear);
 const badgeHtml=isAi

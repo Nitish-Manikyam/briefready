@@ -151,6 +151,17 @@ async function main() {
     assert(s2Brief["Deadline"].includes("15 January"));
     assert(s2Brief["Pages or scope"].includes("About page") && !s2Brief["Pages or scope"].includes("contact form"));
     assert(s2Brief["Key features"].includes("contact form") && !s2Brief["Key features"].includes("About page"));
+
+    // Check AI-style confirmed feature items starting with "The app must support..." do not bloat Project type
+    const aiStyleBrief = Object.fromEntries(
+      buildDraftBrief([
+        { text: "The app is for a restaurant business.", quote: "restaurant" },
+        { text: "The app must support food ordering functionality.", quote: "order food" },
+        { text: "The app must support online payments via UPI.", quote: "pay online with UPI" }
+      ]).map(f => [f.label, f.value])
+    );
+    assert.strictEqual(aiStyleBrief["Project type or deliverable"], "The app is for a restaurant business.");
+    assert(aiStyleBrief["Key features"].includes("food ordering") && aiStyleBrief["Key features"].includes("UPI"));
   });
 
   await test("Rule engine flags every vague term per sentence, avoids word-split/duplicate noise, and handles booking, WhatsApp, and relative dates", () => {

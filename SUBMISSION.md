@@ -1,14 +1,14 @@
 # BriefReady — Round 2 Submission
 
 - **Team:** P.E.K.K.A (Nitish A R — Leader, Prajwal Varma, Kada Rohtih, Prajwal K D)
-- **Live URL:** `[TODO: fill after deployment]`
-- **Repository URL:** `[TODO]`
+- **Live URL:** https://briefready-orpin-mu.vercel.app/
+- **Repository URL:** https://github.com/Nitish-Manikyam/briefready
 
 ---
 
 ## Completed Features
 
-All features below have been tested locally against the rule-based fallback, local server, and automated mocked-AI unit tests (live Gemini API execution awaits setting `GEMINI_API_KEY`):
+All features below have been tested across local automated tests and the live Vercel deployment (`https://briefready-orpin-mu.vercel.app/`):
 
 - **Confirmed-only "Draft brief" block (`public/engine.js` & `public/index.html`):** Displays a clearly visible **Draft brief** section with 9 fixed editable fields (`Project type or deliverable`, `Pages or scope`, `Key features`, `Content provided by`, `Deadline`, `Definition of done`, `Budget`, `Revisions`, `Platform or hosting`). Built strictly from `Confirmed` items; any unresolved field reads exact **`To be confirmed`**, never filled from `Unclear`, `Missing`, or assumptions.
 - **No-login web interface (`public/index.html`):** Paste any client message (`15`–`6000` characters) with a live character counter, empty/short/over-length validation, privacy notice, light/dark mode support, `<noscript>` guidance, and mobile layout verified down to `375px` width.
@@ -55,7 +55,7 @@ Browser (public/index.html + public/engine.js)
 - **AI Models (configurable via env vars):**
   - Primary: `GEMINI_MODEL` defaulting to `gemini-2.5-flash` (with automatic `GET /v1beta/models` Flash discovery fallback on `404` if needed).
   - Secondary fallback: `GEMINI_FALLBACK_MODEL` defaulting to `gemini-2.5-flash-lite` (also checks `gemini-2.0-flash`).
-  - *Honest verification note:* `gemini-3.8-flash` and `gemini-3.5-flash-lite` could **not** be confirmed against Google's official docs page in this environment (navigating to `https://ai.google.dev/gemini-api/docs/models` redirected to Google sign-in at `accounts.google.com`), and live AI mode has **not** yet been tested against the Gemini API because no `GEMINI_API_KEY` was configured. Set `GEMINI_MODEL` to an active model shown in your Google AI Studio dashboard before live testing.
+  - *Honest verification note:* Live `/health?probe=ai` on Vercel confirmed `aiConfigured: true` and active Flash models (`gemini-3.8-flash`, `gemini-2.5-flash`, `gemini-3.5-flash`, `gemini-3.6-flash`, `gemini-3.7-flash`, `gemini-2.5-flash-lite`, etc.), and live `AI draft` mode ran successfully on `https://briefready-orpin-mu.vercel.app/` for both sample inputs and a custom request (`mode: "ai"` with server-verified quotes). Override `GEMINI_MODEL` in Vercel to select a specific Flash model from Google AI Studio.
 - **Libraries & Frameworks:** None on runtime backend or frontend (vanilla HTML5/CSS3/JS + Node.js >= 20 built-ins `http`, `fs`, `path`, `assert`). Fonts loaded via Google Fonts (`Newsreader`, `Public Sans`).
 - **Tools:** Git, Vercel static/serverless layout (`vercel.json`), custom evaluation script (`tests/run.js`), unit/HTTP test suite (`tests/unit.js`), and AI assistants (**Antigravity**, **Google Gemini**, and **Claude** — used for planning, the Round 1 plan document, and writing prompts).
   - `[TODO: Nitish / Team to specify which code/doc parts were authored by team members vs assisted by AI tools]`
@@ -74,7 +74,7 @@ Browser (public/index.html + public/engine.js)
 
 1. **Click-to-highlight verified quotes:** **Implemented** in `public/index.html`. Verified quotes from `confirmed` and `unclear` are highlighted in **Original request** using `indexOf` (`mark.c` / `mark.u` with `data-quote`), and clicking a quote reference scrolls to and pulses its highlight. *(Tested locally in rule-based fallback mode; live AI quote highlighting awaits setting `GEMINI_API_KEY`.)*
 2. **Risk-ranked client questions:** **Partially implemented.** In AI mode, the system prompt instructs Gemini to order `questions` from highest blocker/risk first (scope, budget, deadline, core platform/features). In rule-based fallback mode (`public/engine.js`), questions follow a fixed deterministic order (unclear-wording questions followed by the fixed missing-decisions checklist) without dynamic risk scoring.
-3. **Evaluation set of real vague requests:** **Not yet completed with real data (harness ready).** The evaluation script (`tests/run.js`) and `tests/requests.json` currently contain **10 SYNTHETIC development test cases** (not real client requests and not survey data). All 10 runs so far executed in rule-based fallback mode (0 AI calls because no `GEMINI_API_KEY` was set), so no AI accuracy figures are claimed. `[TODO: add real survey requests when collected and run eval against the live Gemini API]`
+3. **Evaluation set of real vague requests:** **Not yet completed with real data (harness ready).** The evaluation script (`tests/run.js`) and `tests/requests.json` currently contain **10 SYNTHETIC development test cases** (not real client requests and not survey data). Batch runs in `tests/run.js` so far ran locally in rule-based fallback mode (`0` failed quotes); live AI mode has been tested interactively on both built-in samples and a custom request, and no formal AI accuracy figures are claimed. `[TODO: add real survey requests when collected and run eval against the live Gemini API]`
 
 ### Future Scope (Round 3 Candidates)
 
@@ -104,8 +104,7 @@ Browser (public/index.html + public/engine.js)
 
 ## Known Limitations
 
-- **Live Gemini API untested:** Because no `GEMINI_API_KEY` was configured locally, live Gemini extraction quality, model compatibility, and latency have **not** yet been tested against Google's servers (all 10 evaluation runs used the rule-based fallback, and unit tests used mocked Gemini responses).
-- **Model ID confirmation pending AI Studio check:** `gemini-3.8-flash` and `gemini-3.5-flash-lite` could not be confirmed from the live `ai.google.dev` docs page in this environment (redirected to Google login); verify active model IDs in Google AI Studio and set `GEMINI_MODEL` if needed.
+- **Live AI non-determinism & prompt edge cases:** Gemini outputs can vary slightly across runs, may over-infer qualifiers (such as labeling `"budget Rs. 30,000"` as `"fixed"` unless constrained by prompt), or treat relative timing (`"next week"`) as confirmed; server-side quote verification prevents fabricated quotes, while prompt tightening (`api/analyze.js`) guides conservative output. Batch evaluation against `tests/requests.json` on the live AI endpoint has not yet been run (`[TODO]`).
 - **Free-tier rate limits:** Google AI Studio free-tier `RPM`/`RPD` caps can trigger fallback under burst judge traffic.
 - **Rule-engine heuristic limits:** In fallback mode (`public/engine.js`), extraction and `buildDraftBrief()` field mapping rely on English regex patterns and can still miss phrasing variations outside those rules.
 - **In-memory per-instance rate limiter:** The `10` requests/minute IP rate limiter resets across serverless cold starts and is not shared across concurrent instances.
