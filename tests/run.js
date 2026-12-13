@@ -59,30 +59,41 @@ async function main() {
   if (parsed && parsed._note) {
     console.log(`Note: ${parsed._note}`);
   }
-  console.log(`Evaluating ${cases.length} requests against ${baseUrl}/api/analyze\n`);
+  console.log(`Evaluating ${cases.length} requests against ${baseUrl}/api/analyze (delay=${delayMs}ms)\n`);
 
   const zeroUnclearAi = [];
   const zeroMissingAi = [];
   let totalFailedQuotes = 0;
   let aiCount = 0;
   let fallbackCount = 0;
+  const rows = [];
 
   for (let i = 0; i < cases.length; i++) {
     const item = cases[i];
     if (i > 0) await sleep(delayMs);
 
+    const rulesData = analyse(item.text);
+    const rulesCounts = {
+      c: rulesData.confirmed.length,
+      u: rulesData.unclear.length,
+      m: rulesData.missing.length
+    };
+
+    const t0 = Date.now();
     let data;
     let statusNote = "";
+    let httpStatus = null;
     try {
       const res = await fetch(`${baseUrl}/api/analyze`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: item.text })
       });
+      httpStatus = res.status;
       const json = await res.json();
       if (!res.ok || !json || json.error === "ai_unavailable") {
         statusNote = res.status === 429 ? " (rate-limited fallback)" : " (fallback)";
-        data = analyse(item.text);
+        data = rulesData;
         fallbackCount++;
       } else {
         data = json;
@@ -90,9 +101,10 @@ async function main() {
       }
     } catch (err) {
       statusNote = ` (network error fallback: ${err.message})`;
-      data = analyse(item.text);
+      data = rulesData;
       fallbackCount++;
     }
+    const elapsedMs = Date.now() - t0;
 
     const confirmedCount = (data.confirmed || []).length;
     const unclearCount = (data.unclear || []).length;
@@ -105,8 +117,19 @@ async function main() {
       if (missingCount === 0) zeroMissingAi.push(`${item.id} (${item.label})`);
     }
 
+    rows.push({
+      id: item.id,
+      label: item.label,
+      mode: data.mode + statusNote,
+      httpStatus,
+      ms: elapsedMs,
+      liveCounts: `${confirmedCount}/${unclearCount}/${missingCount}`,
+      rulesCounts: `${rulesCounts.c}/${rulesCounts.u}/${rulesCounts.m}`,
+      failedQuotes: failed.length
+    });
+
     console.log(
-      `[${item.id}] ${item.label} | mode=${data.mode}${statusNote} | confirmed=${confirmedCount} unclear=${unclearCount} missing=${missingCount} | failedQuotes=${failed.length}`
+      `[${item.id}] ${item.label} | mode=${data.mode}${statusNote} | http=${httpStatus} | ms=${elapsedMs} | live(C/U/M)=${confirmedCount}/${unclearCount}/${missingCount} | rules(C/U/M)=${rulesCounts.c}/${rulesCounts.u}/${rulesCounts.m} | failedQuotes=${failed.length}`
     );
     if (failed.length > 0) {
       for (const f of failed) {
@@ -118,6 +141,11 @@ async function main() {
   console.log("\n--- Summary ---");
   console.log(`Total requests: ${cases.length} | AI: ${aiCount} | Rules fallback: ${fallbackCount}`);
   console.log(`Total failed quotes: ${totalFailedQuotes}`);
+  const aiMs = rows.filter(r => r.mode === "ai").map(r => r.ms);
+  if (aiMs.length > 0) {
+    const avg = Math.round(aiMs.reduce((a, b) => a + b, 0) / aiMs.length);
+    console.log(`AI response times (ms): min=${Math.min(...aiMs)}, avg=${avg}, max=${Math.max(...aiMs)}`);
+  }
   console.log(
     "AI results with 0 unclear items:",
     zeroUnclearAi.length ? zeroUnclearAi.join(", ") : "None"
