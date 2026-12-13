@@ -77,6 +77,111 @@
   const PROJECT_FEATURE_ONLY = /\b(?:must|should|will|can)\s+(?:support|allow|enable|send|include|pay|order|have\s+a\s+booking)\b/i;
   const PROJECT_TYPE_EXPLICIT = /\b(?:app\s+is\s+for|website\s+(?:is\s+)?for|portfolio\s+website|booking\s+website|landing\s+page|e-?commerce|online\s+store|dashboard|portal|redesign|mvp|prototype)\b/i;
 
+  // Strictly grounded deliverables traceable directly to Confirmed items.
+  const CONFIRMED_DELIV = [
+    [/\b(website|web\s?site|portfolio|landing\s?page)\b/i, "Website / landing page build", haystack => !PROJECT_FEATURE_ONLY.test(haystack) || PROJECT_TYPE_EXPLICIT.test(haystack)],
+    [/\b(android|ios|iphone|ipad|mobile\s+app)\b/i, "Mobile app build for stated platform(s)"],
+    [/\b(\d+[- ]pages?|about\s+page|services?\s+pages?|pricing\s+page|contact\s+page|home\s+page|faq\s+page)\b/i, "Stated pages / page structure"],
+    [/\b(book|booking|appointment|slots?|schedul)\b/i, "Online booking workflow"],
+    [/\b(whatsapp|sms|notifications?|reminders?)\b/i, "Automated reminder / notification integration"],
+    [/\b(order(?:\s+food)?|cart|checkout|e-?commerce)\b/i, "Online ordering / checkout flow"],
+    [/\b(pay|payment|upi|razorpay|stripe|paypal)\b/i, "Online payment integration (as specified)"],
+    [/\b(gallery|at\s+least\s+\d+\s+photos?)\b/i, "Image gallery (matching stated scope)"],
+    [/\b(contact\s+form|emails?\s+me|email\s+delivery)\b/i, "Contact form with email delivery"],
+    [/\b(login|sign[- ]?in|account|register|admin)\b/i, "User login / admin access"],
+    [/\b(dashboard|report|analytics|export|csv|excel)\b/i, "Dashboard views and data export"]
+  ];
+
+  // Builds main Confirmed-only checklist items, explicit To be confirmed items,
+  // and separate unconfirmed suggestions that are never exported as confirmed brief deliverables.
+  function buildDeliverables(confirmed, unclear, missing, extraSuggestions) {
+    const confItems = Array.isArray(confirmed) ? confirmed : [];
+    const unclearItems = Array.isArray(unclear) ? unclear : [];
+    const missingItems = Array.isArray(missing) ? missing : [];
+    const extra = Array.isArray(extraSuggestions) ? extraSuggestions : [];
+
+    const confirmedChecklist = [];
+    const seenConf = new Set();
+
+    for (const item of confItems) {
+      if (!item || typeof item !== "object") continue;
+      const text = typeof item.text === "string" ? item.text.trim() : "";
+      const quote = typeof item.quote === "string" ? item.quote.trim() : "";
+      const haystack = `${text} ${quote}`.trim();
+      if (!haystack) continue;
+
+      for (const [re, label, guard] of CONFIRMED_DELIV) {
+        if (re.test(haystack) && (!guard || guard(haystack))) {
+          const key = label.toLowerCase();
+          if (!seenConf.has(key)) {
+            seenConf.add(key);
+            confirmedChecklist.push({
+              text: label,
+              sourceQuote: quote || text,
+              confirmed: true
+            });
+          }
+        }
+      }
+    }
+
+    const tbcChecklist = [];
+    const seenTbc = new Set();
+    const addTbc = label => {
+      const k = label.toLowerCase();
+      if (!seenTbc.has(k)) {
+        seenTbc.add(k);
+        tbcChecklist.push({ text: label, confirmed: false });
+      }
+    };
+
+    if (confirmedChecklist.length === 0) {
+      addTbc("Core project deliverables — To be confirmed");
+    }
+
+    const missingTopics = missingItems.map(m => String(m && m.topic || "").toLowerCase());
+    if (missingTopics.some(t => t.includes("platform"))) {
+      addTbc("Target platform build — To be confirmed");
+    }
+    if (unclearItems.some(u => /\b(ai|smart|intelligent)\b/i.test(`${u && u.quote || ""} ${u && u.why || ""}`))) {
+      addTbc("AI / smart feature deliverables — To be confirmed");
+    }
+    if (missingTopics.some(t => t.includes("content"))) {
+      addTbc("Content and asset delivery — To be confirmed");
+    }
+    if (missingTopics.some(t => t.includes("host") || t.includes("domain")) || !/\b(host|domain|vercel|netlify|aws|server)\b/i.test(confItems.map(x => `${x.text} ${x.quote}`).join(" "))) {
+      addTbc("Hosting, deployment, and handover deliverables — To be confirmed");
+    }
+
+    const suggested = [];
+    const seenSug = new Set();
+    const addSug = s => {
+      const clean = typeof s === "string" ? s.trim() : "";
+      if (!clean) return;
+      const k = clean.toLowerCase();
+      if (seenConf.has(k) || seenTbc.has(k) || seenSug.has(k)) return;
+      seenSug.add(k);
+      suggested.push(clean);
+    };
+
+    // Include unconfirmed AI/rule suggestions + unclear-triggered DELIV + GEN purely as non-confirmed suggestions.
+    extra.forEach(addSug);
+    const allConfAndUnclear = [
+      ...confItems.map(x => `${x && x.text || ""} ${x && x.quote || ""}`),
+      ...unclearItems.map(x => `${x && x.quote || ""} ${x && x.why || ""}`)
+    ].join("\n");
+    DELIV.forEach(([re, items]) => {
+      if (re.test(allConfAndUnclear)) items.forEach(addSug);
+    });
+    GEN.forEach(addSug);
+
+    return {
+      confirmedChecklist,
+      tbcChecklist,
+      suggested
+    };
+  }
+
   const DRAFT_BRIEF_FIELDS = [
     {
       key: "projectType",
@@ -273,17 +378,13 @@
       }
     });
 
-    const seen = new Set();
-    DELIV.forEach(([re, items]) => {
-      if (re.test(input)) items.forEach(i => seen.add(i));
-    });
-    GEN.forEach(i => seen.add(i));
+    const deliv = buildDeliverables(confirmed, unclear, missing, []);
 
     return {
       confirmed,
       unclear,
       missing,
-      deliverables: [...seen],
+      deliverables: deliv.confirmedChecklist.map(d => d.text),
       questions: groupedQuestions,
       mode: "rules"
     };
@@ -297,9 +398,11 @@
     HEDGED,
     MISS,
     DELIV,
+    CONFIRMED_DELIV,
     GEN,
     DRAFT_BRIEF_FIELDS,
     buildDraftBrief,
+    buildDeliverables,
     split,
     analyse
   };

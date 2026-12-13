@@ -4,7 +4,7 @@ const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
 const http = require("http");
-const { SAMPLES, analyse, buildDraftBrief, DRAFT_BRIEF_FIELDS, split } = require("../public/engine");
+const { SAMPLES, analyse, buildDraftBrief, buildDeliverables, DRAFT_BRIEF_FIELDS, split } = require("../public/engine");
 const analyzeHandler = require("../api/analyze");
 const { createAppServer } = require("../scripts/dev-server");
 
@@ -211,6 +211,38 @@ async function main() {
     assert.strictEqual(salonBrief["Budget"], "budget Rs. 30,000");
   });
 
+  await test("Deliverables checklist includes only items traceable to Confirmed items and excludes unconfirmed suggestions", () => {
+    // 1. Vague-only request (no Confirmed items) + AI hallucinated suggestions -> 0 confirmed deliverables, only TBC
+    const emptyDeliv = buildDeliverables(
+      [],
+      [{ quote: "some AI features", why: "Capability not defined" }],
+      [{ topic: "Platform", question: "Which platform?" }],
+      ["Admin dashboard for order management", "Mobile app build", "Written definition of the AI feature"]
+    );
+    assert.strictEqual(emptyDeliv.confirmedChecklist.length, 0);
+    assert(emptyDeliv.tbcChecklist.length > 0);
+    assert(emptyDeliv.tbcChecklist.every(x => x.text.includes("To be confirmed")));
+    assert(emptyDeliv.suggested.includes("Admin dashboard for order management"));
+    assert(emptyDeliv.suggested.includes("Written definition of the AI feature"));
+
+    // 2. Restaurant sample (s1) in rules mode: only ordering + UPI are Confirmed; AI/App Store/GEN must NOT enter main checklist
+    const s1Out = analyse(SAMPLES.s1);
+    const s1Deliv = buildDeliverables(
+      s1Out.confirmed,
+      s1Out.unclear,
+      s1Out.missing,
+      ["Admin dashboard for order management", "Deployment to app stores or web server"]
+    );
+    const mainTexts = s1Deliv.confirmedChecklist.map(x => x.text);
+    assert(mainTexts.some(t => /ordering/i.test(t)));
+    assert(mainTexts.some(t => /payment/i.test(t)));
+    assert(s1Deliv.confirmedChecklist.every(x => Boolean(x.sourceQuote)));
+    assert(!mainTexts.some(t => /ai|app store|admin dashboard|training|handover/i.test(t)));
+    assert(s1Deliv.tbcChecklist.some(x => /AI.*To be confirmed/i.test(x.text)));
+    assert(s1Deliv.suggested.includes("Admin dashboard for order management"));
+    assert(s1Deliv.suggested.includes("Written scope and sign-off from the client"));
+  });
+
   await test("validateInput rejects missing, too short, and over-6000-char text", () => {
     assert.strictEqual(validateInput(null).ok, false);
     assert.strictEqual(validateInput({}).ok, false);
@@ -306,10 +338,13 @@ async function main() {
     assert.strictEqual(checkRateLimit("1.2.3.4", t0 + 61000, store).allowed, true);
   });
 
-  await test("Frontend HTML wires Draft brief section, whole-word quote highlight, and Markdown export", () => {
+  await test("Frontend HTML wires Draft brief section, Confirmed-only checklist, Suggested section, whole-word quote highlight, and Markdown export", () => {
     const html = fs.readFileSync(path.join(__dirname, "../public/index.html"), "utf8");
     assert(html.includes("<h2>Draft brief</h2>"));
     assert(html.includes("buildDraftBrief(confirmed)"));
+    assert(html.includes("buildDeliverables(confirmed,unclear,missing,deliverables)"));
+    assert(html.includes("<h2>Suggested, not confirmed by the client</h2>"));
+    assert(!html.includes('g("sug"'));
     assert(html.includes("findWholeQuoteIndex"));
     assert(html.includes("## Draft brief\\n"));
     assert(html.includes("To be confirmed"));

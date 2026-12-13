@@ -55,7 +55,8 @@ button:disabled{opacity:.65;cursor:not-allowed}
 section.s{background:var(--card);border:1px solid var(--line);border-left-width:5px;border-radius:10px;padding:16px 18px;margin-bottom:14px}
 section.s h2{font:700 21px/1.2 Newsreader,Georgia,serif;margin:0 0 4px}
 section.s>p{margin:0 0 10px;color:var(--mute);font-size:14px}
-.k-b{border-left-color:var(--acc)}.k-c{border-left-color:var(--ok)}.k-u{border-left-color:var(--un)}.k-m{border-left-color:var(--mi)}.k-o,.k-d,.k-q{border-left-color:var(--ink)}
+.k-b{border-left-color:var(--acc)}.k-c{border-left-color:var(--ok)}.k-u{border-left-color:var(--un)}.k-m{border-left-color:var(--mi)}.k-o,.k-d,.k-q{border-left-color:var(--ink)}.k-sug{border-left-color:var(--mute);opacity:.92}
+.tbc{color:var(--mute);font-style:italic}
 .bf-val{display:block;font-size:15px;margin-top:2px;color:var(--ink);font-style:normal}
 .bf-val.tbc{color:var(--mute);font-style:italic}
 ul,ol{margin:0;padding:0;list-style:none}
@@ -105,7 +106,7 @@ mark.pulse{box-shadow:0 0 0 2px var(--ink)}
 <div id="out"><div class="panel empty">Your draft brief will appear here. Every line stays editable.</div></div>
 </main>
 <div class="toast" id="toast" role="status"></div>
-<script src="./engine.js?v=5"></script>
+<script src="./engine.js?v=6"></script>
 <script>
 const MIN_CHARS=15,MAX_CHARS=6000,API_TIMEOUT_MS=14000;
 const $=s=>document.querySelector(s);
@@ -234,7 +235,10 @@ return `<li data-quote="${esc(q)}"><div class="b">${E(txt)}${quoteSub}</div><but
 });
 const U=rows(unclear,x=>`<li data-quote="${esc(x&&x.quote)}"><div class="b">${E(x&&x.quote,"q","t")}<span class="w quote-ref" title="Click to highlight in original request">${esc(x&&x.why)}</span></div><button class="x" type="button" aria-label="Remove item">×</button></li>`);
 const M=rows(missing,x=>`<li><div class="b"><strong contenteditable="true" data-f="t">${esc(x&&x.topic)}</strong><span class="q" contenteditable="true" data-f="a">${esc(x&&x.question)}</span></div><button class="x" type="button" aria-label="Remove item">×</button></li>`);
-const D=rows(deliverables,x=>`<li><input type="checkbox" aria-label="Done"><div class="b">${E(x)}</div><button class="x" type="button" aria-label="Remove item">×</button></li>`);
+const deliv=buildDeliverables(confirmed,unclear,missing,deliverables);
+const D=rows(deliv.confirmedChecklist,x=>`<li data-quote="${esc(x.sourceQuote||"")}"><input type="checkbox" aria-label="Done"><div class="b">${E(x.text)}<span class="q quote-ref" title="Click to highlight in original request">Confirmed from: “${esc(x.sourceQuote)}”</span></div><button class="x" type="button" aria-label="Remove item">×</button></li>`)
++rows(deliv.tbcChecklist,x=>`<li><input type="checkbox" aria-label="Done"><div class="b">${E(x.text,"tbc")}</div><button class="x" type="button" aria-label="Remove item">×</button></li>`);
+const SUG=rows(deliv.suggested,x=>`<li><div class="b"><span>${esc(x)}</span></div><button class="x" type="button" aria-label="Remove item">×</button></li>`);
 const Q=rows(questions,x=>`<li><div class="b">${E(x)}</div><button class="x" type="button" aria-label="Remove item">×</button></li>`);
 
 const briefFields=buildDraftBrief(confirmed);
@@ -252,7 +256,8 @@ $("#out").innerHTML=`<div class="mode-wrap">${badgeHtml}</div>`
 +sec("u","Unclear wording","Quoted from the request. Each needs an answer before work starts.","ul",U)
 +sec("m","Decisions still missing","Nothing in the request covers these.","ul",M)
 +`<section class="s k-o" data-k="o"><h2>Original request</h2><p style="margin-bottom:10px">Quoted exactly as received.</p><blockquote class="orig" style="margin:0">${origHtml}</blockquote><div class="leg"><span><mark class="c">Confirmed</mark></span><span><mark class="u">Unclear</mark></span></div></section>`
-+sec("d","Deliverables checklist","Tick items as they are agreed or finished.","ul",D)
++sec("d","Deliverables checklist","Built from confirmed items only. Unresolved areas read To be confirmed.","ul",D)
++(deliv.suggested.length?`<section class="s k-sug" data-k="sug"><h2>Suggested, not confirmed by the client</h2><p>Inferred from unclear wording, AI suggestions, or standard practices. Never exported in the confirmed brief.</p><ul>${SUG}</ul></section>`:"")
 +sec("q","Questions to ask the client","Built from the unclear wording and missing decisions.","ol",Q);
 
 if(window.innerWidth<=900){
