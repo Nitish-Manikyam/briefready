@@ -6,10 +6,13 @@ const MAX_BODY_BYTES = 64 * 1024;
 const GEMINI_TIMEOUT_MS = 12000;
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const RATE_LIMIT_MAX = 10;
-const DEFAULT_MODEL = "gemini-3.8-flash";
-const DEFAULT_FALLBACK_MODEL = "gemini-3.5-flash-lite";
+const DEFAULT_MODEL = "gemini-2.5-flash";
+const DEFAULT_FALLBACK_MODEL = "gemini-2.5-flash-lite";
+const MODEL_CACHE_TTL_MS = 10 * 60 * 1000;
 
 const ipWindows = new Map();
+let cachedModels = null;
+let cachedModelsAt = 0;
 
 const SYSTEM_INSTRUCTION = [
   "You are a senior requirements analyst helping a freelancer or small agency scope a client project request.",
@@ -379,17 +382,60 @@ function extractGeminiJson(payload) {
   return JSON.parse(rawJson);
 }
 
-async function callGeminiModel({ apiKey, model, text, signal, useThinkingConfig = true, fetchImpl = fetch }) {
+async function discoverFlashModels(apiKey, signal, fetchImpl = fetch) {
+  if (cachedModels && Date.now() - cachedModelsAt < MODEL_CACHE_TTL_MS) {
+    return cachedModels;
+  }
+
+  const res = await fetchImpl("https://generativelanguage.googleapis.com/v1beta/models", {
+    method: "GET",
+    headers: { "x-goog-api-key": apiKey },
+    signal
+  });
+  if (!res.ok) {
+    return [];
+  }
+
+  const data = await res.json();
+  const models = Array.isArray(data && data.models) ? data.models : [];
+  const flashNames = models
+    .filter(m =>
+      m &&
+      typeof m.name === "string" &&
+      Array.isArray(m.supportedGenerationMethods) &&
+      m.supportedGenerationMethods.includes("generateContent") &&
+      /flash/i.test(m.name) &&
+      !/(tts|image|audio|live|thinking)/i.test(m.name)
+    )
+    .map(m => m.name.replace(/^models\//, ""))
+    .sort((a, b) => {
+      const rank = name => {
+        if (/^gemini-3/i.test(name) && !/lite/i.test(name)) return 1;
+        if (/^gemini-2\.5-flash$/i.test(name)) return 2;
+        if (/^gemini-2\.5-flash/i.test(name) && !/lite/i.test(name)) return 3;
+        if (/lite/i.test(name)) return 4;
+        if (/^gemini-2\.0-flash$/i.test(name)) return 5;
+        return 6;
+      };
+      return rank(a) - rank(b);
+    });
+
+  if (flashNames.length > 0) {
+    cachedModels = flashNames;
+    cachedModelsAt = Date.now();
+  }
+  return flashNames;
+}
+
+async function callGeminiModel({ apiKey, model, text, signal, useSchema = true, fetchImpl = fetch }) {
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
   const generationConfig = {
     responseMimeType: "application/json",
-    responseSchema: RESPONSE_SCHEMA,
     temperature: 0.1
   };
-
-  if (useThinkingConfig && model.startsWith("gemini-3")) {
-    generationConfig.thinkingConfig = { thinkingLevel: "LOW" };
+  if (useSchema) {
+    generationConfig.responseSchema = RESPONSE_SCHEMA;
   }
 
   const payload = {
@@ -480,50 +526,72 @@ async function handler(req, res) {
     return sendJson(res, 200, { error: "ai_unavailable" });
   }
 
-  const primaryModel = (process.env.GEMINI_MODEL || DEFAULT_MODEL).trim();
-  const fallbackModel = (process.env.GEMINI_FALLBACK_MODEL || DEFAULT_FALLBACK_MODEL).trim();
+  const configuredPrimary = process.env.GEMINI_MODEL && process.env.GEMINI_MODEL.trim();
+  const configuredFallback = process.env.GEMINI_FALLBACK_MODEL && process.env.GEMINI_FALLBACK_MODEL.trim();
+
+  const initialQueue = [
+    configuredPrimary || DEFAULT_MODEL,
+    configuredFallback || DEFAULT_FALLBACK_MODEL,
+    "gemini-2.0-flash",
+    "gemini-3.8-flash",
+    "gemini-3.5-flash-lite"
+  ].filter((m, idx, arr) => m && arr.indexOf(m) === idx);
 
   const controller = new AbortController();
   const startedAt = Date.now();
   const timer = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
 
   try {
-    let parsed;
-    try {
-      parsed = await callGeminiModel({
-        apiKey,
-        model: primaryModel,
-        text: validation.text,
-        signal: controller.signal
-      });
-    } catch (err) {
-      const elapsed = Date.now() - startedAt;
-      const remaining = GEMINI_TIMEOUT_MS - elapsed;
+    let parsed = null;
+    const tried = new Set();
+    let discoveredTried = false;
 
-      if (err && err.status === 400 && !controller.signal.aborted && remaining > 3000) {
+    const queue = [...initialQueue];
+    while (queue.length > 0 && !controller.signal.aborted && Date.now() - startedAt < GEMINI_TIMEOUT_MS - 1500) {
+      const model = queue.shift();
+      if (!model || tried.has(model)) continue;
+      tried.add(model);
+
+      try {
         parsed = await callGeminiModel({
           apiKey,
-          model: primaryModel,
+          model,
           text: validation.text,
           signal: controller.signal,
-          useThinkingConfig: false
+          useSchema: true
         });
-      } else if (
-        err &&
-        (err.status === 429 || err.status === 404) &&
-        fallbackModel &&
-        fallbackModel !== primaryModel &&
-        !controller.signal.aborted &&
-        remaining > 3500
-      ) {
-        parsed = await callGeminiModel({
-          apiKey,
-          model: fallbackModel,
-          text: validation.text,
-          signal: controller.signal
-        });
-      } else {
-        throw err;
+        break;
+      } catch (err) {
+        if (err && err.status === 400 && !controller.signal.aborted && Date.now() - startedAt < GEMINI_TIMEOUT_MS - 2000) {
+          try {
+            parsed = await callGeminiModel({
+              apiKey,
+              model,
+              text: validation.text,
+              signal: controller.signal,
+              useSchema: false
+            });
+            break;
+          } catch (innerErr) {
+            err = innerErr;
+          }
+        }
+
+        if (err && err.status === 404 && !discoveredTried && !controller.signal.aborted && Date.now() - startedAt < GEMINI_TIMEOUT_MS - 2500) {
+          discoveredTried = true;
+          try {
+            const liveModels = await discoverFlashModels(apiKey, controller.signal);
+            for (const lm of liveModels) {
+              if (!tried.has(lm) && !queue.includes(lm)) {
+                queue.unshift(lm);
+              }
+            }
+          } catch {}
+        }
+
+        if (err && (err.status === 401 || err.status === 403)) {
+          throw err;
+        }
       }
     }
 
@@ -546,6 +614,8 @@ handler._internal = {
   GEMINI_TIMEOUT_MS,
   RATE_LIMIT_MAX,
   RATE_LIMIT_WINDOW_MS,
+  DEFAULT_MODEL,
+  DEFAULT_FALLBACK_MODEL,
   SYSTEM_INSTRUCTION,
   RESPONSE_SCHEMA,
   normWs,
@@ -554,8 +624,13 @@ handler._internal = {
   validateInput,
   checkRateLimit,
   extractGeminiJson,
+  discoverFlashModels,
   callGeminiModel,
-  ipWindows
+  ipWindows,
+  resetModelCache: () => {
+    cachedModels = null;
+    cachedModelsAt = 0;
+  }
 };
 
 module.exports = handler;

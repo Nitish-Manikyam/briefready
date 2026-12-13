@@ -75,8 +75,8 @@ Requires **Node.js >= 20** (no `npm install` needed; zero external npm dependenc
    ```env
    GEMINI_API_KEY=your_key_here
    # Optional overrides (set GEMINI_MODEL to an active model shown in Google AI Studio):
-   # GEMINI_MODEL=gemini-3.8-flash
-   # GEMINI_FALLBACK_MODEL=gemini-3.5-flash-lite
+   # GEMINI_MODEL=gemini-2.5-flash
+   # GEMINI_FALLBACK_MODEL=gemini-2.5-flash-lite
    ```
 
 3. Start the local server:
@@ -110,8 +110,8 @@ Requires **Node.js >= 20** (no `npm install` needed; zero external npm dependenc
 | Variable | Required | Default | Purpose |
 | --- | --- | --- | --- |
 | `GEMINI_API_KEY` | For AI mode | _(none)_ | Google AI Studio API key (server-side only; never exposed to client or committed) |
-| `GEMINI_MODEL` | No | `gemini-3.8-flash` | Primary Gemini model ID (override with a model shown in Google AI Studio) |
-| `GEMINI_FALLBACK_MODEL` | No | `gemini-3.5-flash-lite` | Secondary model ID attempted on upstream `429`/`404` when timeout budget allows |
+| `GEMINI_MODEL` | No | `gemini-2.5-flash` | Primary Gemini model ID (auto-discovers active Flash models on `404` if needed) |
+| `GEMINI_FALLBACK_MODEL` | No | `gemini-2.5-flash-lite` | Secondary Flash-Lite model ID attempted if primary fails |
 
 ---
 

@@ -53,8 +53,8 @@ Browser (public/index.html + public/engine.js)
 
 - **APIs:** Google Gemini REST API (`generativelanguage.googleapis.com/v1beta/models/{model}:generateContent`) via native Node `fetch` with structured output (`responseMimeType: "application/json"`, `responseSchema`).
 - **AI Models (configurable via env vars):**
-  - Primary: `GEMINI_MODEL` defaulting to `gemini-3.8-flash`.
-  - Secondary fallback: `GEMINI_FALLBACK_MODEL` defaulting to `gemini-3.5-flash-lite`.
+  - Primary: `GEMINI_MODEL` defaulting to `gemini-2.5-flash` (with automatic `GET /v1beta/models` Flash discovery fallback on `404` if needed).
+  - Secondary fallback: `GEMINI_FALLBACK_MODEL` defaulting to `gemini-2.5-flash-lite` (also checks `gemini-2.0-flash`).
   - *Honest verification note:* `gemini-3.8-flash` and `gemini-3.5-flash-lite` could **not** be confirmed against Google's official docs page in this environment (navigating to `https://ai.google.dev/gemini-api/docs/models` redirected to Google sign-in at `accounts.google.com`), and live AI mode has **not** yet been tested against the Gemini API because no `GEMINI_API_KEY` was configured. Set `GEMINI_MODEL` to an active model shown in your Google AI Studio dashboard before live testing.
 - **Libraries & Frameworks:** None on runtime backend or frontend (vanilla HTML5/CSS3/JS + Node.js >= 20 built-ins `http`, `fs`, `path`, `assert`). Fonts loaded via Google Fonts (`Newsreader`, `Public Sans`).
 - **Tools:** Git, Vercel static/serverless layout (`vercel.json`), custom evaluation script (`tests/run.js`), unit/HTTP test suite (`tests/unit.js`), and AI assistants (**Antigravity**, **Google Gemini**, and **Claude** — used for planning, the Round 1 plan document, and writing prompts).
