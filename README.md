@@ -170,4 +170,4 @@ See [survey-evidence.md](survey-evidence.md) for the full anonymous 6-question s
 
 ## AI and Tools Disclosure
 
-Most of the code was generated with an AI coding assistant (Antigravity, using Google Gemini) from prompts written by the team leader, with help from Claude on planning and prompt writing. Team members directed the work, tested it, reviewed it and gathered feedback. [TODO: edit if any member wrote code by hand.]
+Most of the code was generated with an AI coding assistant (Antigravity, using Google Gemini) from prompts written by the team leader, with help from Claude on planning and prompt writing. Team members directed the work, tested it, reviewed it and gathered feedback. No team member wrote code by hand.

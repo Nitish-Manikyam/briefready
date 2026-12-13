@@ -63,7 +63,7 @@ Browser (public/index.html + public/engine.js)
   - Secondary fallback: `GEMINI_FALLBACK_MODEL` defaulting to `gemini-2.5-flash-lite` (also checks `gemini-2.0-flash`, `gemini-3.8-flash`, `gemini-3.5-flash-lite`).
 - **Libraries & Frameworks:** None on runtime backend or frontend (vanilla HTML5/CSS3/JS + Node.js built-ins `http`, `fs`, `path`, `crypto`, `assert`). Fonts loaded via Google Fonts (`Newsreader`, `Public Sans`).
 - **Tools:** Git, Vercel static/serverless layout (`vercel.json`), custom evaluation script (`tests/run.js`), unit/HTTP test suite (`tests/unit.js`), and AI assistants (**Antigravity**, **Google Gemini**, and **Claude** — used for Round 2 planning, the Round 1 plan document, and writing prompts).
-  - Most of the code was generated with an AI coding assistant (Antigravity, using Google Gemini) from prompts written by the team leader, with help from Claude on planning and prompt writing. Team members directed the work, tested it, reviewed it and gathered feedback. [TODO: edit if any member wrote code by hand.]
+  - Most of the code was generated with an AI coding assistant (Antigravity, using Google Gemini) from prompts written by the team leader, with help from Claude on planning and prompt writing. Team members directed the work, tested it, reviewed it and gathered feedback. No team member wrote code by hand.
 
 ---
 
