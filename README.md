@@ -74,6 +74,8 @@ Requires **Node.js >= 20** (no `npm install` needed; zero external npm dependenc
 
    ```env
    GEMINI_API_KEY=your_key_here
+   # Optional secret required to enable /health?probe=ai&key=... diagnostics:
+   # HEALTH_PROBE_KEY=choose_a_random_secret
    # Optional overrides (set GEMINI_MODEL to an active model shown in Google AI Studio):
    # GEMINI_MODEL=gemini-2.5-flash
    # GEMINI_FALLBACK_MODEL=gemini-2.5-flash-lite
@@ -99,7 +101,7 @@ Requires **Node.js >= 20** (no `npm install` needed; zero external npm dependenc
 ## How to Confirm AI Mode Works
 
 1. Add a valid `GEMINI_API_KEY` from Google AI Studio to `.env` (locally) or to **Vercel → Project Settings → Environment Variables**.
-2. Start or deploy the app and open `/health` — verify `"aiConfigured": true` in the JSON response.
+2. Start or deploy the app and open `/health` — verify `"aiConfigured": true` in the JSON response. *(To also run live AI diagnostics via `/health?probe=ai&key=...`, set `HEALTH_PROBE_KEY` in your environment; without a matching `key`, `/health?probe=ai` returns only the normal health payload without calling Gemini.)*
 3. Open the app, click **Restaurant app** (or paste a request), and click **Draft the brief**.
 4. Confirm the badge above the brief reads **`AI draft`** (and if the model ID in `GEMINI_MODEL` fails on your account, set `GEMINI_MODEL` to an active model ID shown in your Google AI Studio dashboard).
 
@@ -110,6 +112,7 @@ Requires **Node.js >= 20** (no `npm install` needed; zero external npm dependenc
 | Variable | Required | Default | Purpose |
 | --- | --- | --- | --- |
 | `GEMINI_API_KEY` | For AI mode | _(none)_ | Google AI Studio API key (server-side only; never exposed to client or committed) |
+| `HEALTH_PROBE_KEY` | No (recommended in prod) | _(none)_ | Secret required on `/health?probe=ai&key=...` (or `x-health-probe-key` header) to authorize live Gemini probing; when unset or mismatched, `/health?probe=ai` returns only normal health status |
 | `GEMINI_MODEL` | No | `gemini-2.5-flash` | Primary Gemini model ID (auto-discovers active Flash models on `404` if needed) |
 | `GEMINI_FALLBACK_MODEL` | No | `gemini-2.5-flash-lite` | Secondary Flash-Lite model ID attempted if primary fails |
 

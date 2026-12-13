@@ -345,6 +345,88 @@ async function main() {
       assert.strictEqual(h2.json.ok, true);
     });
 
+    await test("/health?probe=ai never calls Gemini unless HEALTH_PROBE_KEY is set and matches", async () => {
+      resetModelCache();
+      const prevKey = process.env.GEMINI_API_KEY;
+      const prevProbeKey = process.env.HEALTH_PROBE_KEY;
+      const prevFetch = global.fetch;
+      let fetchCalls = 0;
+
+      process.env.GEMINI_API_KEY = "test-fake-key-never-real";
+      delete process.env.HEALTH_PROBE_KEY;
+
+      global.fetch = async (url) => {
+        fetchCalls++;
+        if (String(url).endsWith("/v1beta/models")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              models: [{ name: "models/gemini-2.5-flash", supportedGenerationMethods: ["generateContent"] }]
+            })
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        confirmed: [{ text: "2-page static website", quote: "2-page static website" }],
+                        unclear: [],
+                        missing: [],
+                        deliverables: ["Static website"],
+                        questions: []
+                      })
+                    }
+                  ]
+                }
+              }
+            ]
+          })
+        };
+      };
+
+      try {
+        // 1. HEALTH_PROBE_KEY unset: must not probe even if ?key= is supplied
+        const noEnvRes = await request(server, "GET", "/health?probe=ai&key=anything");
+        assert.strictEqual(noEnvRes.status, 200);
+        assert.strictEqual(noEnvRes.json.ok, true);
+        assert.strictEqual(noEnvRes.json.aiConfigured, true);
+        assert.strictEqual("probe" in noEnvRes.json, false);
+        assert.strictEqual(fetchCalls, 0);
+
+        // 2. HEALTH_PROBE_KEY set, key missing or wrong: must not probe
+        process.env.HEALTH_PROBE_KEY = "super-secret-probe-key";
+        const missingKeyRes = await request(server, "GET", "/health?probe=ai");
+        assert.strictEqual(missingKeyRes.status, 200);
+        assert.strictEqual("probe" in missingKeyRes.json, false);
+        assert.strictEqual(fetchCalls, 0);
+
+        const wrongKeyRes = await request(server, "GET", "/health?probe=ai&key=wrong-key");
+        assert.strictEqual(wrongKeyRes.status, 200);
+        assert.strictEqual("probe" in wrongKeyRes.json, false);
+        assert.strictEqual(fetchCalls, 0);
+
+        // 3. Matching key: runs probe and includes probe object
+        const validRes = await request(server, "GET", "/health?probe=ai&key=super-secret-probe-key");
+        assert.strictEqual(validRes.status, 200);
+        assert(validRes.json.probe && validRes.json.probe.reachable === true);
+        assert(validRes.json.probe.generateTest && validRes.json.probe.generateTest.ok === true);
+        assert(fetchCalls >= 2);
+      } finally {
+        global.fetch = prevFetch;
+        if (prevKey === undefined) delete process.env.GEMINI_API_KEY;
+        else process.env.GEMINI_API_KEY = prevKey;
+        if (prevProbeKey === undefined) delete process.env.HEALTH_PROBE_KEY;
+        else process.env.HEALTH_PROBE_KEY = prevProbeKey;
+      }
+    });
+
     await test("POST /api/analyze enforces validation and falls back cleanly without API key", async () => {
       ipWindows.clear();
       const prevKey = process.env.GEMINI_API_KEY;

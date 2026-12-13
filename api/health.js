@@ -1,6 +1,18 @@
 "use strict";
 
+const crypto = require("crypto");
 const { _internal } = require("./analyze");
+
+function isValidProbeKey(provided, expected) {
+  if (typeof provided !== "string" || typeof expected !== "string") return false;
+  const p = provided.trim();
+  const e = expected.trim();
+  if (!p || !e) return false;
+  const a = Buffer.from(p, "utf8");
+  const b = Buffer.from(e, "utf8");
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
 
 module.exports = async function handler(req, res) {
   if (req.method !== "GET" && req.method !== "HEAD") {
@@ -13,6 +25,7 @@ module.exports = async function handler(req, res) {
 
   const apiKey = process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim();
   const aiConfigured = Boolean(apiKey);
+  const expectedProbeKey = process.env.HEALTH_PROBE_KEY && process.env.HEALTH_PROBE_KEY.trim();
 
   res.statusCode = 200;
   res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -24,10 +37,16 @@ module.exports = async function handler(req, res) {
   }
 
   let wantProbe = false;
+  let providedKey = "";
   try {
     const url = new URL(req.url || "/", "http://localhost");
     wantProbe = url.searchParams.get("probe") === "ai";
+    providedKey = url.searchParams.get("key") || "";
   } catch {}
+
+  if (!providedKey && req.headers && typeof req.headers["x-health-probe-key"] === "string") {
+    providedKey = req.headers["x-health-probe-key"];
+  }
 
   const payload = {
     ok: true,
@@ -36,7 +55,9 @@ module.exports = async function handler(req, res) {
     timestamp: new Date().toISOString()
   };
 
-  if (wantProbe && aiConfigured) {
+  const probeAuthorized = Boolean(expectedProbeKey) && isValidProbeKey(providedKey, expectedProbeKey);
+
+  if (wantProbe && probeAuthorized && aiConfigured) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
     const probeText = "Need a 2-page static website by 20 January for $500.";
