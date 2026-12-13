@@ -91,12 +91,13 @@ async function main() {
     assert(split("One sentence. Two sentence!").length === 2);
   });
 
-  await test("Draft brief includes all 9 fixed fields and marks unresolved fields 'To be confirmed'", () => {
+  await test("Draft brief includes all fixed fields (including Responsibilities) and marks unresolved fields 'To be confirmed'", () => {
     const expectedLabels = [
       "Project type or deliverable",
       "Pages or scope",
       "Key features",
       "Content provided by",
+      "Responsibilities",
       "Deadline",
       "Definition of done",
       "Budget",
@@ -106,7 +107,7 @@ async function main() {
     assert.deepStrictEqual(DRAFT_BRIEF_FIELDS.map(f => f.label), expectedLabels);
 
     const emptyBrief = buildDraftBrief([]);
-    assert.strictEqual(emptyBrief.length, 9);
+    assert.strictEqual(emptyBrief.length, 10);
     for (const field of emptyBrief) {
       assert.strictEqual(field.value, "To be confirmed");
       assert.strictEqual(field.isConfirmed, false);
@@ -241,6 +242,43 @@ async function main() {
     assert(s1Deliv.tbcChecklist.some(x => /AI.*To be confirmed/i.test(x.text)));
     assert(s1Deliv.suggested.includes("Admin dashboard for order management"));
     assert(s1Deliv.suggested.includes("Written scope and sign-off from the client"));
+  });
+
+  await test("Responsibilities and Content provided by extract stated facts with verified quotes in both modes", () => {
+    const respReq = "The client will provide the photos and text copy. Agency handles hosting and deployment, and Dr. Rao gives final approval.";
+    const out = analyse(respReq);
+    assert.strictEqual(out.confirmed.length, 2);
+    assert(respReq.includes(out.confirmed[0].quote));
+    assert(respReq.includes(out.confirmed[1].quote));
+
+    const brief = Object.fromEntries(buildDraftBrief(out.confirmed).map(f => [f.label, f.value]));
+    assert.strictEqual(brief["Content provided by"], "The client will provide the photos and text copy.");
+    assert(brief["Responsibilities"].includes("The client will provide the photos and text copy"));
+    assert(brief["Responsibilities"].includes("Agency handles hosting and deployment"));
+    assert(brief["Responsibilities"].includes("Dr. Rao gives final approval"));
+
+    // Verify passive / present tense phrasing works too
+    const passiveOut = analyse("Client provides the logo and photos. Client is responsible for domain renewal.");
+    assert.strictEqual(passiveOut.confirmed.length, 2);
+    const passiveBrief = Object.fromEntries(buildDraftBrief(passiveOut.confirmed).map(f => [f.label, f.value]));
+    assert.strictEqual(passiveBrief["Content provided by"], "Client provides the logo and photos.");
+    assert(passiveBrief["Responsibilities"].includes("Client is responsible for domain renewal"));
+
+    // Verify AI-mode confirmed responsibility feeds Draft brief cleanly
+    const aiVerified = verifyAnalysis(
+      {
+        confirmed: [{ text: "Client supplies product photos", quote: "the client will provide the photos" }],
+        unclear: [],
+        missing: [],
+        deliverables: [],
+        questions: []
+      },
+      "Build a catalog site; the client will provide the photos."
+    );
+    assert.strictEqual(aiVerified.ok, true);
+    const aiBrief = Object.fromEntries(buildDraftBrief(aiVerified.data.confirmed).map(f => [f.label, f.value]));
+    assert.strictEqual(aiBrief["Content provided by"], "Client supplies product photos");
+    assert.strictEqual(aiBrief["Responsibilities"], "Client supplies product photos");
   });
 
   await test("validateInput rejects missing, too short, and over-6000-char text", () => {

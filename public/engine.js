@@ -35,6 +35,7 @@
   }
 
   const REQV = /\b(need|needs|want|must|should|require|required|will|include|support|allow|let|build|create|make|add|show|send|track|have|has|accept|pay|order|launch|book|booking)\b/i;
+  const RESPV = /\b(provide|provides|provided|providing|supply|supplies|supplied|supplying|responsible|handles?|handling|owns?|owning|approves?|approving|gives?\s+(?:final\s+)?approval|manages?|managing|writes?|writing|delivers?|delivering|hosts?|hosting|maintains?|maintaining|sets?\s+up)\b/i;
 
   // Concrete feature/integration/numeric signals so mixed sentences still preserve stated facts.
   const CONCRETE_DETAIL = /\b(book|booking|appointment|slots?|whatsapp|upi|razorpay|stripe|paypal|pay\s+online|order\s+food|cart|checkout|contact\s+form|gallery|login|sign[- ]?in|register|registration|reminders?|notifications?|sms|email|qr|ticket|upload|csv|excel|export|dashboard)\b|\d/i;
@@ -205,7 +206,14 @@
     {
       key: "contentProvidedBy",
       label: "Content provided by",
-      re: /(?:(?:client|we|i|you|team|agency|owner|they)\s+(?:will\s+)?(?:provide|provides|provided|send|supply|supplies|write|shoot|create|deliver|have|owns?)\b.*?\b(?:logo|content|copy|text|photos?|images?|videos?|branding|assets?|media)\b|\b(?:logo|content|copy|text|photos?|images?|videos?|branding|assets?|media)\b.*?\b(?:provided\s+by|supplied\s+by|ready\s+in|ready\b|already\s+have|from\s+(?:client|us|me|you))|\bgoogle\s+drive\b)/i
+      splitClauses: true,
+      re: /(?:(?:client|we|i|you|team|agency|owner|they|designer|developer)\s+(?:will\s+|must\s+|is\s+responsible\s+for\s+|are\s+responsible\s+for\s+)?(?:provide|provides|provided|providing|send|supply|supplies|supplying|write|writes|shoot|create|deliver|have|owns?|upload|handle|handles)\b.*?\b(?:logo|content|copy|text|photos?|images?|videos?|branding|assets?|media)\b|\b(?:logo|content|copy|text|photos?|images?|videos?|branding|assets?|media)\b.*?\b(?:provided\s+by|supplied\s+by|uploaded\s+by|written\s+by|handled\s+by|ready\s+in|ready\b|already\s+have|from\s+(?:client|us|me|you))|\bgoogle\s+drive\b)/i
+    },
+    {
+      key: "responsibilities",
+      label: "Responsibilities",
+      splitClauses: true,
+      re: /\b((?:the\s+)?(?:client|we|i|you|team|agency|owner|they|vendor|developer|designer|dr\.?\s+\w+|manager)\s+(?:will\s+|must\s+|is\s+|are\s+)?(?:responsible\s+for|provide|provides|send|supply|supplies|handles?|owns?|gives?\s+(?:final\s+)?approval|approves?|manages?|writes?|hosts?|maintains?|sets?\s+up)|(?:provided|supplied|handled|managed|hosted|approved|owned|written|uploaded)\s+by\b|final\s+approval)\b/i
     },
     {
       key: "deadline",
@@ -358,10 +366,10 @@
       }
 
       if (sentenceUnclear.length === 0) {
-        if (REQV.test(s) || /\d/.test(s)) {
+        if (REQV.test(s) || RESPV.test(s) || /\d/.test(s)) {
           confirmed.push({ text: s, quote: s });
         }
-      } else if (!HEDGED.test(s) && REQV.test(s) && CONCRETE_DETAIL.test(s)) {
+      } else if (!HEDGED.test(s) && (REQV.test(s) || RESPV.test(s)) && CONCRETE_DETAIL.test(s)) {
         confirmed.push({ text: s, quote: s });
       }
     });
@@ -394,6 +402,7 @@
     SAMPLES,
     VAGUE,
     REQV,
+    RESPV,
     CONCRETE_DETAIL,
     HEDGED,
     MISS,
