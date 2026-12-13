@@ -53,8 +53,12 @@ function checkQuotes(result, originalText) {
 async function main() {
   const { baseUrl, delayMs } = parseArgs(process.argv.slice(2));
   const requestsPath = path.join(__dirname, "requests.json");
-  const cases = JSON.parse(fs.readFileSync(requestsPath, "utf8"));
+  const parsed = JSON.parse(fs.readFileSync(requestsPath, "utf8"));
+  const cases = Array.isArray(parsed) ? parsed : (parsed.requests || []);
 
+  if (parsed && parsed._note) {
+    console.log(`Note: ${parsed._note}`);
+  }
   console.log(`Evaluating ${cases.length} requests against ${baseUrl}/api/analyze\n`);
 
   const zeroUnclearAi = [];
