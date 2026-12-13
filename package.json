@@ -4,11 +4,8 @@
   "private": true,
   "description": "Turn a vague client project request into a verified, editable draft brief with rule-based fallback.",
   "scripts": {
-    "dev": "node server.js",
+    "dev": "node scripts/dev-server.js",
     "test": "node tests/unit.js",
     "eval": "node tests/run.js"
-  },
-  "engines": {
-    "node": ">=20.0.0"
   }
 }

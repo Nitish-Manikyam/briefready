@@ -44,7 +44,7 @@ Browser (public/index.html + public/engine.js)
 - **Shared output schema across AI and fallback:** Both `api/analyze.js` and `public/engine.js` return `{ confirmed, unclear, missing, deliverables, questions, mode }`, feeding one unified `render()` and `buildDraftBrief(confirmed)` pipeline.
 - **Structural isolation of the Draft brief:** `buildDraftBrief(confirmed)` receives only the `confirmed` array, preventing `unclear`, `missing`, or guessed `deliverables` from leaking into brief fields.
 - **Code-enforced verification gate:** `verifyAnalysis()` in `api/analyze.js` verifies verbatim substring presence in code before accepting any AI output.
-- **Zero external runtime dependencies:** Built purely on Node.js (`>=20`) built-in APIs for clean local startup (`server.js`) and single-project Vercel deployment (`vercel.json`).
+- **Zero external runtime dependencies:** Built purely on Node.js (`>=20`) built-in APIs for clean local startup (`scripts/dev-server.js`) and single-project Vercel deployment (`vercel.json`).
 - **Privacy-first stateless design:** No user accounts, no database, and no server logging of client messages; only browser `localStorage` (`br_req`) stores the current textarea text until **Clear** is clicked.
 
 ---

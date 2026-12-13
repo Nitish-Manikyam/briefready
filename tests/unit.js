@@ -6,7 +6,7 @@ const path = require("path");
 const http = require("http");
 const { SAMPLES, analyse, buildDraftBrief, DRAFT_BRIEF_FIELDS, split } = require("../public/engine");
 const analyzeHandler = require("../api/analyze");
-const { createAppServer } = require("../server");
+const { createAppServer } = require("../scripts/dev-server");
 
 const {
   verifyAnalysis,

@@ -4,6 +4,8 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 
+const ROOT_DIR = path.join(__dirname, "..");
+
 function loadDotEnv(envPath) {
   if (!fs.existsSync(envPath)) return;
   const lines = fs.readFileSync(envPath, "utf8").split(/\r?\n/);
@@ -26,12 +28,12 @@ function loadDotEnv(envPath) {
   }
 }
 
-loadDotEnv(path.join(__dirname, ".env"));
+loadDotEnv(path.join(ROOT_DIR, ".env"));
 
-const analyzeHandler = require("./api/analyze");
-const healthHandler = require("./api/health");
+const analyzeHandler = require("../api/analyze");
+const healthHandler = require("../api/health");
 
-const PUBLIC_DIR = path.join(__dirname, "public");
+const PUBLIC_DIR = path.join(ROOT_DIR, "public");
 const PORT = Number(process.env.PORT) || 3000;
 
 const MIME_TYPES = {

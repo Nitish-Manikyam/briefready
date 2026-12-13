@@ -35,8 +35,9 @@ BriefReady turns a raw, ambiguous client message into an editable **Draft brief*
 │   ├── requests.json   # 10 SYNTHETIC dev test cases (NOT real client requests or survey data)
 │   ├── run.js          # Evaluation runner against /api/analyze
 │   └── unit.js         # Unit and HTTP integration test suite
-├── server.js           # Zero-dependency local dev server mirroring Vercel routing
-├── vercel.json         # Routing (/health → /api/health) and security headers
+├── scripts/
+│   └── dev-server.js   # Zero-dependency local dev server mirroring Vercel routing
+├── vercel.json         # Static public/ + api/ routing (/health → /api/health) and headers
 ├── .env.example        # Environment variable placeholders
 ├── SUBMISSION.md       # Round 2 submission notes and status
 └── package.json        # Node scripts and engine constraint (>=20.0.0)
