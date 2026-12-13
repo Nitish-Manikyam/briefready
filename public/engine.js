@@ -16,18 +16,22 @@
   };
 
   const VAGUE = [
-    [/\b(nice|good|great|beautiful|modern|clean|simple|sleek|cool|premium|professional|attractive|catchy|stylish)\b/i, "Subjective style word", w => `What does “${w}” look like to you? Can you share 2–3 sites or apps you like?`],
-    [/\b(fast|quick|quickly|smooth|responsive|scalable|robust|secure|reliable)\b/i, "Quality with no target", w => `How should we measure “${w}”? Is there a target such as load time or number of users?`],
-    [/\b(user[- ]friendly|intuitive|easy to use|easy|seamless)\b/i, "Usability left undefined", w => `Who are the users, and what must they be able to do easily when they say “${w}”?`],
-    [/\b(asap|soon|urgent|urgently|whenever|eventually|flexible|next week|before the \w+)\b/i, "Timing is not a date", w => `What is the exact deadline behind “${w}”, and what happens if it is missed?`],
-    [/\b(cheap|affordable|low[- ]cost|reasonable|expensive|not a big problem|budget[- ]friendly)\b/i, "Budget is not a number", w => `What is the budget range, in a number, behind “${w}”?`],
-    [/\b(like|similar to|inspired by)\s+[A-Z][\w.]*|\bsites? on [A-Z]\w+/, "Refers to another product", w => `Which parts of “${w.trim()}” do you want copied, and which should be different?`],
-    [/\b(some|a few|several|many|lots of|various|etc\.?|and so on|stuff|things|features)\b/i, "Vague quantity or scope", w => `Can you list exactly what “${w}” covers?`],
-    [/\b(maybe|might|perhaps|i think|not sure|probably|possibly|kind of|sort of|somehow|if possible|if needed|as needed|also)\b/i, "Hedged or undecided", w => `Is “${w}” a firm requirement or only an idea?`],
-    [/\b(ai|smart|intelligent|advanced|latest|innovative|cutting[- ]edge)\b/i, "Capability not defined", w => `What should “${w}” actually do, in one concrete example?`]
+    [/\b(nice|good|great|beautiful|modern|clean|simple|sleek|cool|premium|professional|attractive|catchy|stylish|aesthetic)\b/gi, "Subjective style word", w => `What does “${w}” look like to you? Can you share 2–3 sites or apps you like?`],
+    [/\b(fast|quick|quickly|smooth|responsive|scalable|robust|secure|reliable)\b/gi, "Quality with no target", w => `How should we measure “${w}”? Is there a target such as load time or number of users?`],
+    [/\b(user[- ]friendly|intuitive|easy to use|easy|seamless)\b/gi, "Usability left undefined", w => `Who are the users, and what must they be able to do easily when they say “${w}”?`],
+    [/\bbudget(?:\s+is)?\s+(?:flexible|negotiable|open|tight|low|limited|not a big problem)\b|\b(cheap|affordable|low[- ]cost|reasonable(?:\s+budget)?|expensive|not a big problem|budget[- ]friendly|rough cost)\b/gi, "Budget is not a number", w => `What is the budget range, in a number, behind “${w}”?`],
+    [/\b(asap|soon|urgent|urgently|whenever|eventually|flexible|shortly|this\s+(?:week|month|year)|next\s+(?:week|month|year|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|by\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|(?:the\s+)?end\s+of\s+(?:the\s+)?(?:week|month)|eow|eom)|in\s+a\s+(?:few|couple(?:\s+of)?)\s+(?:days?|weeks?|months?)|before\s+the\s+\w+)\b/gi, "Timing is not a date", w => `What is the exact deadline behind “${w}”, and what happens if it is missed?`],
+    [/\b(like|similar to|inspired by)\s+[A-Z][\w.]*|\bsites? on [A-Z]\w+/g, "Refers to another product", w => `Which parts of “${w.trim()}” do you want copied, and which should be different?`],
+    [/\b(some|a few|several|many|lots of|various|etc\.?|and so on|stuff|things|features)\b/gi, "Vague quantity or scope", w => `Can you list exactly what “${w}” covers?`],
+    [/\b(maybe|might|perhaps|i think|not sure|probably|possibly|kind of|sort of|somehow|if possible|if needed|as needed|also)\b/gi, "Hedged or undecided", w => `Is “${w}” a firm requirement or only an idea?`],
+    [/\b(ai|smart|intelligent|advanced|latest|innovative|cutting[- ]edge)\b/gi, "Capability not defined", w => `What should “${w}” actually do, in one concrete example?`]
   ];
 
-  const REQV = /\b(need|needs|want|must|should|require|required|will|include|support|allow|let|build|create|make|add|show|send|track|have|has|accept|pay|order|launch)\b/i;
+  const REQV = /\b(need|needs|want|must|should|require|required|will|include|support|allow|let|build|create|make|add|show|send|track|have|has|accept|pay|order|launch|book|booking)\b/i;
+
+  // Concrete feature/integration/numeric signals so mixed sentences still preserve stated facts.
+  const CONCRETE_DETAIL = /\b(book|booking|appointment|slots?|whatsapp|upi|razorpay|stripe|paypal|pay\s+online|order\s+food|cart|checkout|contact\s+form|gallery|login|sign[- ]?in|register|registration|reminders?|notifications?|sms|email|qr|ticket|upload|csv|excel|export|dashboard)\b|\d/i;
+  const HEDGED = /\b(maybe|might|perhaps|i think|not sure|probably|possibly|kind of|sort of|somehow|if possible)\b/i;
 
   const MISS = [
     ["Budget", /(₹|\$|rs\.?\s?\d|inr|usd|\d+\s?k\b|budget of|budget is \d)/i, "What is the total budget, and is it fixed?"],
@@ -45,6 +49,8 @@
   const DELIV = [
     [/\b(website|site|portfolio|landing)\b/i, ["Page structure and sitemap", "Responsive design for phone, tablet and desktop", "Live site on the agreed domain"]],
     [/\b(app|android|ios|mobile)\b/i, ["App screens and navigation flow", "Working app build for each platform", "App store listing, if required"]],
+    [/\b(book|booking|appointment|slots?|schedul|calendar)\b/i, ["Booking calendar and time-slot selection", "Booking confirmation workflow"]],
+    [/\b(whatsapp|sms|notifications?|reminders?)\b/i, ["Automated reminder/notification integration (e.g. WhatsApp/SMS/email)"]],
     [/\b(order|cart|shop|store|checkout|e-?commerce|food)\b/i, ["Catalogue or menu management", "Cart and checkout flow", "Order confirmation messages"]],
     [/\b(pay|payment|upi|razorpay|stripe)\b/i, ["Payment gateway integration", "Test transactions and refund handling"]],
     [/\b(gallery|photos?|images?|portfolio)\b/i, ["Image gallery with fast loading", "Image optimisation"]],
@@ -60,6 +66,87 @@
     "Source code and handover notes",
     "Training or a short how-to guide"
   ];
+
+  const DRAFT_BRIEF_FIELDS = [
+    {
+      key: "projectType",
+      label: "Project type or deliverable",
+      re: /\b(website|web\s?app|mobile\s?app|android\s?app|ios\s?app|app|portfolio|landing\s?page|e-?commerce|online\s?store|shop|portal|dashboard|platform|crm|cms|blog|saas|microsite|redesign|prototype|mvp)\b/i
+    },
+    {
+      key: "pagesOrScope",
+      label: "Pages or scope",
+      re: /(\b\d+[- ]pages?\b|\bpages?\b|\b(home|about|services?|pricing|contact|faq|blog|gallery|menu|catalogue|catalog|checkout|cart|profile|admin\s?panel|screens?|views?|modules?|sections?)\b|\bfor\s+\d+\s+(users?|students?|doctors?|photos?|products?|reps?|events?)\b|\bat\s+least\s+\d+\b|\bacross\s+\d+\b)/i
+    },
+    {
+      key: "keyFeatures",
+      label: "Key features",
+      re: /\b(order|cart|checkout|pay|payment|upi|razorpay|stripe|paypal|gallery|contact\s?form|form|email|emails|sms|whatsapp|booking|book|appointment|slots?|reminders?|login|sign[- ]?in|register|registration|qr|ticket|upload|csv|excel|export|search|filter|track|dashboard|analytics|report|admin|notifications?|chat|chatbot|recommend)\b/i
+    },
+    {
+      key: "contentProvidedBy",
+      label: "Content provided by",
+      re: /(?:(?:client|we|i|you|team|agency|owner|they)\s+(?:will\s+)?(?:provide|provides|provided|send|supply|supplies|write|shoot|create|deliver|have|owns?)\b.*?\b(?:logo|content|copy|text|photos?|images?|videos?|branding|assets?|media)\b|\b(?:logo|content|copy|text|photos?|images?|videos?|branding|assets?|media)\b.*?\b(?:provided\s+by|supplied\s+by|ready\s+in|ready\b|already\s+have|from\s+(?:client|us|me|you))|\bgoogle\s+drive\b)/i
+    },
+    {
+      key: "deadline",
+      label: "Deadline",
+      re: /\b(\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\s+\d{1,2}|\d{4}-\d{2}-\d{2}|(?:before|by|until|in)\s+(?:\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*(?:\s+\d{1,2})?|\d+\s+(?:week|month|day)s?)|within\s+\d+\s+(?:week|month|day)s?|\d+\s+(?:week|month|day)s?)\b/i
+    },
+    {
+      key: "definitionOfDone",
+      label: "Definition of done",
+      re: /\b(approval|sign[- ]?off|final\s+approval|definition\s+of\s+done|acceptance|kpi|success\s+measure|goal|target|increase|reduce|\d+\s?%|handover|source\s+code|testing|live\s+on|tested\s+on)\b/i
+    },
+    {
+      key: "budget",
+      label: "Budget",
+      re: /(₹|\$|€|£|\brs\.?\s*\d|\d[\d,]*\s*(?:inr|usd|eur|gbp|k)\b|\bbudget\s+(?:is|of)\s+[^\s]*\d|\bfixed\s+(?:price|fee|budget)\b)/i
+    },
+    {
+      key: "revisions",
+      label: "Revisions",
+      re: /\b(revisions?|rounds?\s+of\s+(?:feedback|revisions?|changes?|edits?)|iterations?|re-?works?|edits?\s+included)\b/i
+    },
+    {
+      key: "platformOrHosting",
+      label: "Platform or hosting",
+      re: /\b(web|website|android|ios|iphone|ipad|mobile|desktop|pwa|browser|webflow|wordpress|shopify|static\s+html|react|next\.?js|host|hosting|hosted|domain|server|cloud|aws|vercel|netlify|github\s+pages)\b/i
+    }
+  ];
+
+  // Built strictly from confirmed items; never reads unclear, missing, or guesses.
+  function buildDraftBrief(confirmed) {
+    const items = Array.isArray(confirmed) ? confirmed : [];
+    return DRAFT_BRIEF_FIELDS.map(field => {
+      const matched = [];
+      const seen = new Set();
+      for (const item of items) {
+        if (!item || typeof item !== "object") continue;
+        const text = typeof item.text === "string" ? item.text.trim() : "";
+        const quote = typeof item.quote === "string" ? item.quote.trim() : "";
+        const display = text || quote;
+        if (!display) continue;
+        const haystack = `${text} ${quote}`;
+        if (field.re.test(haystack)) {
+          const norm = display.toLowerCase();
+          if (!seen.has(norm)) {
+            seen.add(norm);
+            matched.push(display);
+          }
+        }
+      }
+      const value = matched.length === 0
+        ? "To be confirmed"
+        : (matched.length === 1 ? matched[0] : matched.map(v => v.replace(/\.$/, "")).join("; "));
+      return {
+        key: field.key,
+        label: field.label,
+        value,
+        isConfirmed: matched.length > 0
+      };
+    });
+  }
 
   function split(t) {
     const out = [];
@@ -79,17 +166,37 @@
     const missing = [];
 
     split(input).forEach(s => {
-      let hit = null;
+      const matchedRanges = [];
+      const sentenceUnclear = [];
+
       for (const [re, why, ask] of VAGUE) {
-        const m = s.match(re);
-        if (m) {
-          hit = { why, ask: ask(m[0].trim()), w: m[0] };
-          break;
+        const globalRe = new RegExp(re.source, re.flags.includes("g") ? re.flags : re.flags + "g");
+        let m;
+        while ((m = globalRe.exec(s)) !== null) {
+          const start = m.index;
+          const end = start + m[0].length;
+          if (matchedRanges.some(r => start < r.end && end > r.start)) continue;
+          matchedRanges.push({ start, end });
+          const term = m[0].trim();
+          sentenceUnclear.push({
+            index: start,
+            quote: term,
+            why,
+            question: ask(term)
+          });
         }
       }
-      if (hit) {
-        unclear.push({ quote: s, why: hit.why, question: hit.ask });
-      } else if (REQV.test(s) || /\d/.test(s)) {
+
+      sentenceUnclear.sort((a, b) => a.index - b.index);
+      for (const u of sentenceUnclear) {
+        unclear.push({ quote: u.quote, why: u.why, question: u.question });
+      }
+
+      if (sentenceUnclear.length === 0) {
+        if (REQV.test(s) || /\d/.test(s)) {
+          confirmed.push({ text: s, quote: s });
+        }
+      } else if (!HEDGED.test(s) && REQV.test(s) && CONCRETE_DETAIL.test(s)) {
         confirmed.push({ text: s, quote: s });
       }
     });
@@ -120,5 +227,17 @@
     };
   }
 
-  return { SAMPLES, VAGUE, REQV, MISS, DELIV, GEN, split, analyse };
+  return {
+    SAMPLES,
+    VAGUE,
+    REQV,
+    CONCRETE_DETAIL,
+    MISS,
+    DELIV,
+    GEN,
+    DRAFT_BRIEF_FIELDS,
+    buildDraftBrief,
+    split,
+    analyse
+  };
 });

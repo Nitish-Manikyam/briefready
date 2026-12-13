@@ -64,6 +64,7 @@ function serveStatic(req, res, pathname) {
     const ext = path.extname(resolved).toLowerCase();
     res.statusCode = 200;
     res.setHeader("Content-Type", MIME_TYPES[ext] || "application/octet-stream");
+    res.setHeader("Cache-Control", "no-cache");
     res.end(content);
   });
 }

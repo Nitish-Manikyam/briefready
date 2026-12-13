@@ -55,7 +55,8 @@ button:disabled{opacity:.65;cursor:not-allowed}
 section.s{background:var(--card);border:1px solid var(--line);border-left-width:5px;border-radius:10px;padding:16px 18px;margin-bottom:14px}
 section.s h2{font:700 21px/1.2 Newsreader,Georgia,serif;margin:0 0 4px}
 section.s>p{margin:0 0 10px;color:var(--mute);font-size:14px}
-.k-c{border-left-color:var(--ok)}.k-u{border-left-color:var(--un)}.k-m{border-left-color:var(--mi)}.k-o,.k-d,.k-q{border-left-color:var(--ink)}
+.k-b{border-left-color:var(--acc)}.k-c{border-left-color:var(--ok)}.k-u{border-left-color:var(--un)}.k-m{border-left-color:var(--mi)}.k-o,.k-d,.k-q{border-left-color:var(--ink)}
+.tbc{color:var(--mute);font-style:italic}
 ul,ol{margin:0;padding:0;list-style:none}
 li{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}
 li:first-child{border-top:0}
@@ -103,7 +104,7 @@ mark.pulse{box-shadow:0 0 0 2px var(--ink)}
 <div id="out"><div class="panel empty">Your draft brief will appear here. Every line stays editable.</div></div>
 </main>
 <div class="toast" id="toast" role="status"></div>
-<script src="./engine.js"></script>
+<script src="./engine.js?v=2"></script>
 <script>
 const MIN_CHARS=15,MAX_CHARS=6000,API_TIMEOUT_MS=14000;
 const $=s=>document.querySelector(s);
@@ -219,13 +220,17 @@ const M=rows(missing,x=>`<li><div class="b"><strong contenteditable="true" data-
 const D=rows(deliverables,x=>`<li><input type="checkbox" aria-label="Done"><div class="b">${E(x)}</div><button class="x" type="button" aria-label="Remove item">×</button></li>`);
 const Q=rows(questions,x=>`<li><div class="b">${E(x)}</div><button class="x" type="button" aria-label="Remove item">×</button></li>`);
 
+const briefFields=buildDraftBrief(confirmed);
+const B=rows(briefFields,f=>`<li data-field="${esc(f.key)}"><div class="b"><strong data-f="t">${esc(f.label)}</strong><span class="q${f.isConfirmed?"":" tbc"}" contenteditable="true" data-f="v">${esc(f.value)}</span></div></li>`);
+
 const origHtml=buildHighlightedOriginal(text,confirmed,unclear);
 const badgeHtml=isAi
 ?'<span class="badge badge-ai">AI draft</span>'
 :'<span class="badge badge-rules">Rule-based draft (AI unavailable)</span>';
 
 $("#out").innerHTML=`<div class="mode-wrap">${badgeHtml}</div>`
-+`<div class="bar"><span>${confirmed.length} confirmed · ${unclear.length} unclear · ${missing.length} missing</span><div class="row" style="margin:0"><button id="cp" class="go" type="button">Copy brief</button><button id="dl" type="button">Download .md</button></div></div>`
++`<div class="bar"><span id="counts">${confirmed.length} confirmed · ${unclear.length} unclear · ${missing.length} missing</span><div class="row" style="margin:0"><button id="cp" class="go" type="button">Copy brief</button><button id="dl" type="button">Download .md</button></div></div>`
++`<section class="s k-b" data-k="b"><h2>Draft brief</h2><p>Built from confirmed details only. Unresolved fields stay marked To be confirmed.</p><ul>${B}</ul></section>`
 +sec("c","Confirmed requirements","The client stated these clearly. Edit anything that is wrong.","ul",C)
 +sec("u","Unclear wording","Quoted from the request. Each needs an answer before work starts.","ul",U)
 +sec("m","Decisions still missing","Nothing in the request covers these.","ul",M)
@@ -238,6 +243,13 @@ $("#out").scrollIntoView({behavior:"smooth",block:"start"});
 }
 }
 
+function updateSummaryCounts(){
+const el=$("#counts");
+if(!el)return;
+const count=k=>document.querySelectorAll(`section[data-k="${k}"] li`).length;
+el.textContent=`${count("c")} confirmed · ${count("u")} unclear · ${count("m")} missing`;
+}
+
 function addRow(k){
 const sEl=$(`section[data-k="${k}"]`),list=sEl.querySelector("ul,ol");
 let x;
@@ -245,6 +257,7 @@ if(k==="m")x=li(`<strong contenteditable="true" data-f="t">New decision</strong>
 else if(k==="u")x=li(E("Quoted wording","q")+'<span class="w">Added by you</span>');
 else x=li(E("New line"),{cb:k==="d"});
 list.appendChild(x);
+updateSummaryCounts();
 const f=x.querySelector("[contenteditable]");
 f.focus();
 document.getSelection().selectAllChildren(f);
@@ -253,7 +266,13 @@ document.getSelection().selectAllChildren(f);
 function toMd(){
 const g=(k,fn)=>[...document.querySelectorAll(`section[data-k="${k}"] li`)].map(fn).filter(Boolean).join("\n")||"- None";
 const t=l=>{const el=l.querySelector('[data-f="t"]');return el?el.innerText.trim():""};
-let m="# Project brief\n\n## Confirmed requirements\n"+g("c",l=>"- "+t(l));
+const briefLines=g("b",l=>{
+const valEl=l.querySelector('[data-f="v"]');
+const val=valEl?valEl.innerText.trim():"";
+return `- **${t(l)}:** ${val||"To be confirmed"}`;
+});
+let m="# Project brief\n\n## Draft brief\n"+briefLines;
+m+="\n\n## Confirmed requirements\n"+g("c",l=>"- "+t(l));
 m+="\n\n## Unclear wording\n"+g("u",l=>`- “${t(l)}” (${l.querySelector(".w").innerText})`);
 m+="\n\n## Decisions still missing\n"+g("m",l=>`- **${t(l)}:** ${l.querySelector('[data-f="a"]').innerText.trim()}`);
 m+="\n\n## Original request\n"+$("blockquote.orig").innerText.trim().split("\n").map(x=>"> "+x).join("\n");
@@ -413,13 +432,21 @@ setTimeout(()=>URL.revokeObjectURL(url),1000);
 return;
 }
 const rmBtn=e.target.closest(".x");
-if(rmBtn){rmBtn.closest("li").remove();return;}
+if(rmBtn){rmBtn.closest("li").remove();updateSummaryCounts();return;}
 const addBtn=e.target.closest("[data-add]");
 if(addBtn){addRow(addBtn.dataset.add);return;}
 const refEl=e.target.closest(".quote-ref");
 if(refEl){
 const liEl=refEl.closest("li");
 if(liEl&&liEl.dataset.quote)pulseQuote(liEl.dataset.quote);
+}
+});
+
+document.addEventListener("input",e=>{
+const briefSec=e.target.closest('section[data-k="b"]');
+if(briefSec&&e.target.dataset.f==="v"){
+const val=e.target.innerText.trim();
+e.target.classList.toggle("tbc",!val||val==="To be confirmed");
 }
 });
 
