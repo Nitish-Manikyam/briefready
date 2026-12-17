@@ -50,17 +50,30 @@ button:disabled{opacity:.65;cursor:not-allowed}
 @media(prefers-reduced-motion:reduce){.spinner{animation:none;border-top-color:var(--acc);border-right-color:var(--acc)}}
 .privacy{margin:14px 0 0;font-size:.8125rem;color:var(--mute);line-height:1.45;border-top:1px solid var(--line);padding-top:10px}
 .noscript-note{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--unb);color:var(--ink);font-size:.875rem}
-.empty{color:var(--mute);padding:40px 12px;text-align:center}
+.empty{color:var(--mute);padding:28px 18px;text-align:left}
+.empty h2{font:700 1.25rem/1.2 Newsreader,Georgia,serif;color:var(--ink);margin:0 0 8px}
+.empty ol{margin:8px 0 0;padding-left:20px;list-style:decimal;color:var(--ink)}
+.empty li{display:list-item;border:0;padding:4px 0}
 .mode-wrap{margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .badge{display:inline-flex;align-items:center;gap:6px;font-size:.8125rem;font-weight:600;padding:4px 10px;border-radius:999px;border:1px solid var(--line);line-height:1.3}
 .badge-ai{background:var(--okb);color:var(--ok);border-color:transparent}
 .badge-rules{background:var(--unb);color:var(--un);border-color:transparent}
+.mode-note{margin:0 0 12px;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:.875rem;line-height:1.45}
+.ptype-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px;padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:8px}
+.ptype-bar label{margin:0;font-size:.875rem}
+.ptype-bar select{font:inherit;font-size:.875rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 10px;max-width:100%}
+.ptype-hint{font-size:.8125rem;color:var(--mute)}
 .bar{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-bottom:12px}
 .bar span{color:var(--mute);font-size:.875rem}
 section.s{background:var(--card);border:1px solid var(--line);border-left-width:5px;border-radius:10px;padding:16px 18px;margin-bottom:14px}
 section.s h2{font:700 1.3125rem/1.2 Newsreader,Georgia,serif;margin:0 0 4px}
 section.s>p{margin:0 0 10px;color:var(--mute);font-size:.875rem}
-.k-b{border-left-color:var(--acc)}.k-c{border-left-color:var(--ok)}.k-u{border-left-color:var(--un)}.k-m{border-left-color:var(--mi)}.k-o,.k-d,.k-q{border-left-color:var(--ink)}.k-sug{border-left-color:var(--mute);opacity:.92}
+.empty-sec{margin:4px 0 6px;font-size:.875rem;color:var(--mute);font-style:italic}
+.k-b{border-left-color:var(--acc)}.k-c{border-left-color:var(--ok)}.k-u{border-left-color:var(--un)}.k-m{border-left-color:var(--mi)}.k-o,.k-d,.k-q{border-left-color:var(--ink)}.k-sug{border-left-color:var(--mute)}
+.prio{display:inline-block;font-size:.75rem;font-weight:600;padding:2px 8px;border-radius:999px;margin-right:6px;vertical-align:baseline}
+.prio-blocker{background:var(--mib);color:var(--mi)}
+.prio-important{background:var(--unb);color:var(--un)}
+.prio-nice{background:var(--bg);color:var(--mute);border:1px solid var(--line)}
 .tbc{color:var(--mute);font-style:italic}
 .bf-val{display:block;font-size:.9375rem;margin-top:2px;color:var(--ink);font-style:normal}
 .bf-val.tbc{color:var(--mute);font-style:italic}
@@ -109,17 +122,26 @@ mark.pulse{box-shadow:0 0 0 2px var(--ink)}
 <p class="privacy">No login required. Requests are sent to the Gemini API to draft the brief (with verified verbatim quotes and a local rule-based fallback) and are not stored by BriefReady.</p>
 <noscript><div class="noscript-note">JavaScript is turned off in your browser. Enable JavaScript to draft briefs, edit sections, and export Markdown.</div></noscript>
 </div>
-<div id="out" aria-live="polite"><div class="panel empty">Your draft brief will appear here. Every line stays editable.</div></div>
+<div id="out" aria-live="polite"><div class="panel empty"><h2>Ready in 3 quick steps</h2><p style="margin:0">Turn a messy message into a verified, editable brief.</p><ol><li><strong>Paste a request</strong> on the left or click <em>Restaurant app</em> / <em>Portfolio site</em>.</li><li><strong>Review verified facts</strong> &mdash; confirmed quotes, unclear phrasing, missing decisions sorted by <em>Blocker</em> / <em>Important</em> / <em>Nice to have</em>, and a <em>Draft brief</em> where unconfirmed fields read <em>To be confirmed</em>.</li><li><strong>Edit &amp; export</strong> any line inline, adjust the detected project type, then copy or download Markdown.</li></ol></div></div>
 </main>
 <div class="toast" id="toast" role="status"></div>
-<script src="./engine.js?v=7"></script>
+<script src="./engine.js?v=8"></script>
 <script>
 const MIN_CHARS=15,MAX_CHARS=6000,API_TIMEOUT_MS=19500;
+const EMPTY_GUIDE_HTML='<div class="panel empty"><h2>Ready in 3 quick steps</h2><p style="margin:0">Turn a messy message into a verified, editable brief.</p><ol><li><strong>Paste a request</strong> on the left or click <em>Restaurant app</em> / <em>Portfolio site</em>.</li><li><strong>Review verified facts</strong> &mdash; confirmed quotes, unclear phrasing, missing decisions sorted by <em>Blocker</em> / <em>Important</em> / <em>Nice to have</em>, and a <em>Draft brief</em> where unconfirmed fields read <em>To be confirmed</em>.</li><li><strong>Edit &amp; export</strong> any line inline, adjust the detected project type, then copy or download Markdown.</li></ol></div>';
 const $=s=>document.querySelector(s);
-const esc=s=>String(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const esc=s=>String(s||"").replace(/[&<>'"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const E=(t,c="",f="t",label="Editable text")=>`<span class="${c}" contenteditable="true" role="textbox" aria-label="${esc(label)}" data-f="${f}">${esc(t||"")}</span>`;
 
-let isDrafting=false,requestSeq=0,activeController=null,toastTimer=null;
+let isDrafting=false,requestSeq=0,activeController=null,toastTimer=null,hasUserEdits=false,currentResult=null,currentInputText="",currentFallbackMeta={};
+
+function confirmDiscardEdits(){
+  if(!hasUserEdits)return true;
+  return window.confirm("You have edited lines or checkboxes in this brief. Replace your current edits?");
+}
+
+let WORD_CHAR_RE=null;
+try{WORD_CHAR_RE=new RegExp("[\\p{L}\\p{N}_]","u");}catch{WORD_CHAR_RE=/[A-Za-z0-9_]/;}
 
 function setError(msg){
 const errEl=$("#err"),reqEl=$("#req");
@@ -153,7 +175,7 @@ $("#s1").disabled=busy;
 $("#s2").disabled=busy;
 }
 
-function isWordChar(ch){return Boolean(ch&&/[A-Za-z0-9_]/.test(ch));}
+function isWordChar(ch){return Boolean(ch&&WORD_CHAR_RE.test(ch));}
 
 function findWholeQuoteIndex(text,quote){
 if(typeof quote!=="string"||!quote)return -1;
@@ -223,17 +245,49 @@ return x;
 }
 
 function sec(k,title,hint,tag,rows){
-return `<section class="s k-${k}" data-k="${k}"><h2>${title}</h2><p>${hint}</p><${tag} class="${tag==="ol"?"qs":""}">${rows}</${tag}><button class="add" type="button" data-add="${k}">+ Add a line</button></section>`;
+  const emptyNote=rows?"":'<p class="empty-sec">None found — use + Add a line to add one.</p>';
+  return `<section class="s k-${k}" data-k="${k}"><h2>${title}</h2><p>${hint}</p>${emptyNote}<${tag} class="${tag==="ol"?"qs":""}">${rows}</${tag}><button class="add" type="button" data-add="${k}">+ Add a line</button></section>`;
 }
 
-function render(st,text){
+function priorityClass(p){
+  if(p==="Blocker")return "prio-blocker";
+  if(p==="Nice to have")return "prio-nice";
+  return "prio-important";
+}
+
+function fallbackReasonMessage(meta){
+  if(!meta||!meta.reason)return "";
+  if(meta.reason==="rate_limited"){
+    const wait=meta.retryAfterSec?`about ${meta.retryAfterSec}s`:"a short wait";
+    return `Too many AI requests in a short burst — please wait ${wait} before retrying AI. Showing a complete local rule-based draft meanwhile.`;
+  }
+  if(meta.reason==="timeout")return "AI took longer than expected and timed out — automatically switched to a complete local rule-based draft.";
+  if(meta.reason==="upstream_error")return "AI quota or service is temporarily unavailable — automatically using the local rule-based draft.";
+  if(meta.reason==="verification_failed")return "AI output did not pass verbatim quote verification — switched to the local rule-based draft so nothing unverified slips in.";
+  if(meta.reason==="not_configured")return "AI key is not configured on this server — showing a complete local rule-based draft.";
+  if(meta.reason==="client_timeout"||meta.reason==="network_error")return "Could not reach the AI service in time — automatically switched to the local rule-based draft.";
+  return "";
+}
+
+function render(st,text,meta={}){
+currentResult=st;
+currentInputText=text;
+currentFallbackMeta=meta||{};
+hasUserEdits=false;
+
 const rows=(a,f)=>(a||[]).map(f).join("");
 const confirmed=Array.isArray(st.confirmed)?st.confirmed:[];
 const unclear=Array.isArray(st.unclear)?st.unclear:[];
 const missing=Array.isArray(st.missing)?st.missing:[];
 const deliverables=Array.isArray(st.deliverables)?st.deliverables:[];
-const questions=Array.isArray(st.questions)?st.questions:[];
+const prioritizedQ=Array.isArray(st.prioritizedQuestions)&&st.prioritizedQuestions.length
+  ? st.prioritizedQuestions
+  : (Array.isArray(st.questions)?st.questions:[]).map(q=>({question:q,priority:"Important"}));
 const isAi=st.mode==="ai";
+const pType=st.projectType||detectProjectType(text);
+const detType=st.detectedType||pType;
+const typeOptions=(typeof PROJECT_TYPES!=="undefined"?PROJECT_TYPES:[]).map(pt=>`<option value="${esc(pt.id)}"${pt.id===pType?" selected":""}>${esc(pt.label)}</option>`).join("");
+const typeHint=pType===detType?"Detected automatically":`Changed from ${getProjectTypeLabel(detType)}`;
 
 const C=rows(confirmed,x=>{
 const txt=x&&x.text?x.text:(x&&x.quote?x.quote:"");
@@ -242,12 +296,19 @@ const quoteSub=(q&&q!==txt)?`<span class="q quote-ref" role="button" tabindex="0
 return `<li data-quote="${esc(q)}"><div class="b">${E(txt,"","t","Edit confirmed requirement")}${quoteSub}</div><button class="x" type="button" aria-label="Remove confirmed requirement">×</button></li>`;
 });
 const U=rows(unclear,x=>`<li data-quote="${esc(x&&x.quote)}"><div class="b">${E(x&&x.quote,"q","t","Edit unclear quote")}<span class="w quote-ref" role="button" tabindex="0" title="Click or press Enter to highlight in original request" aria-label="Highlight unclear quote in original request (${esc(x&&x.why)})">${esc(x&&x.why)}</span></div><button class="x" type="button" aria-label="Remove unclear item">×</button></li>`);
-const M=rows(missing,x=>`<li><div class="b"><strong contenteditable="true" role="textbox" aria-label="Edit missing decision topic" data-f="t">${esc(x&&x.topic)}</strong><span class="q" contenteditable="true" role="textbox" aria-label="Edit missing decision question for ${esc(x&&x.topic)}" data-f="a">${esc(x&&x.question)}</span></div><button class="x" type="button" aria-label="Remove missing decision">×</button></li>`);
+const M=rows(missing,x=>{
+  const prio=normalizePriority(x&&x.priority,"Important");
+  return `<li><div class="b"><span class="prio ${priorityClass(prio)}">${esc(prio)}</span><strong contenteditable="true" role="textbox" aria-label="Edit missing decision topic" data-f="t">${esc(x&&x.topic)}</strong><span class="q" contenteditable="true" role="textbox" aria-label="Edit missing decision question for ${esc(x&&x.topic)}" data-f="a">${esc(x&&x.question)}</span></div><button class="x" type="button" aria-label="Remove missing decision">×</button></li>`;
+});
 const deliv=buildDeliverables(confirmed,unclear,missing,deliverables);
 const D=rows(deliv.confirmedChecklist,x=>`<li data-quote="${esc(x.sourceQuote||"")}"><input type="checkbox" aria-label="Mark ${esc(x.text)} done"><div class="b">${E(x.text,"","t","Edit confirmed deliverable")}<span class="q quote-ref" role="button" tabindex="0" title="Click or press Enter to highlight in original request" aria-label="Highlight source quote for ${esc(x.text)}">Confirmed from: “${esc(x.sourceQuote)}”</span></div><button class="x" type="button" aria-label="Remove deliverable">×</button></li>`)
 +rows(deliv.tbcChecklist,x=>`<li><input type="checkbox" aria-label="Mark ${esc(x.text)} done"><div class="b">${E(x.text,"tbc","t","Edit unresolved deliverable")}</div><button class="x" type="button" aria-label="Remove deliverable">×</button></li>`);
 const SUG=rows(deliv.suggested,x=>`<li><div class="b"><span>${esc(x)}</span></div><button class="x" type="button" aria-label="Dismiss suggested deliverable">×</button></li>`);
-const Q=rows(questions,x=>`<li><div class="b">${E(x,"","t","Edit client question")}</div><button class="x" type="button" aria-label="Remove client question">×</button></li>`);
+const Q=rows(prioritizedQ,x=>{
+  const qTxt=typeof x==="string"?x:(x&&x.question||"");
+  const prio=normalizePriority(x&&x.priority,"Important");
+  return `<li data-priority="${esc(prio)}"><div class="b"><span class="prio ${priorityClass(prio)}" data-f="p">${esc(prio)}</span>${E(qTxt,"","t","Edit client question")}</div><button class="x" type="button" aria-label="Remove client question">×</button></li>`;
+});
 
 const briefFields=buildDraftBrief(confirmed);
 const B=rows(briefFields,f=>`<li data-field="${esc(f.key)}"><div class="b"><strong data-f="t">${esc(f.label)}</strong><span class="bf-val${f.isConfirmed?"":" tbc"}" contenteditable="true" role="textbox" aria-label="Edit ${esc(f.label)}" data-f="v">${esc(f.value)}</span></div></li>`);
@@ -256,17 +317,20 @@ const origHtml=buildHighlightedOriginal(text,confirmed,unclear);
 const badgeHtml=isAi
 ?'<span class="badge badge-ai" role="status" aria-label="Draft mode: AI draft">AI draft</span>'
 :'<span class="badge badge-rules" role="status" aria-label="Draft mode: Rule-based draft (AI unavailable)">Rule-based draft (AI unavailable)</span>';
+const reasonText=isAi?"":fallbackReasonMessage(currentFallbackMeta);
+const reasonHtml=reasonText?`<p class="mode-note" role="status">${esc(reasonText)}</p>`:"";
 
-$("#out").innerHTML=`<div class="mode-wrap">${badgeHtml}</div>`
+$("#out").innerHTML=`<div class="mode-wrap">${badgeHtml}</div>${reasonHtml}`
++`<div class="ptype-bar"><label for="ptype-select">Project type</label><select id="ptype-select" aria-label="Project type">${typeOptions}</select><span id="ptype-hint" class="ptype-hint">${esc(typeHint)}</span></div>`
 +`<div class="bar"><span id="counts">${confirmed.length} confirmed · ${unclear.length} unclear · ${missing.length} missing</span><div class="row" style="margin:0"><button id="cp" class="go" type="button">Copy brief</button><button id="dl" type="button">Download .md</button></div></div>`
 +`<section class="s k-b" data-k="b"><h2>Draft brief</h2><p>Built from confirmed details only. Unresolved fields stay marked To be confirmed.</p><ul>${B}</ul></section>`
 +sec("c","Confirmed requirements","The client stated these clearly. Edit anything that is wrong.","ul",C)
 +sec("u","Unclear wording","Quoted from the request. Each needs an answer before work starts.","ul",U)
-+sec("m","Decisions still missing","Nothing in the request covers these.","ul",M)
++sec("m","Decisions still missing","Checked against the selected project type.","ul",M)
 +`<section class="s k-o" data-k="o"><h2>Original request</h2><p style="margin-bottom:10px">Quoted exactly as received.</p><blockquote class="orig" style="margin:0">${origHtml}</blockquote><div class="leg"><span><mark class="c">Confirmed</mark></span><span><mark class="u">Unclear</mark></span></div></section>`
 +sec("d","Deliverables checklist","Built from confirmed items only. Unresolved areas read To be confirmed.","ul",D)
 +(deliv.suggested.length?`<section class="s k-sug" data-k="sug"><h2>Suggested, not confirmed by the client</h2><p>Inferred from unclear wording, AI suggestions, or standard practices. Never exported in the confirmed brief.</p><ul>${SUG}</ul></section>`:"")
-+sec("q","Questions to ask the client","Built from the unclear wording and missing decisions.","ol",Q);
++sec("q","Questions to ask the client","Sorted by priority (Blocker, Important, Nice to have) from unclear wording and missing decisions.","ol",Q);
 
 if(window.innerWidth<=900){
 $("#out").scrollIntoView({behavior:"smooth",block:"start"});
@@ -278,15 +342,32 @@ const el=$("#counts");
 if(!el)return;
 const count=k=>document.querySelectorAll(`section[data-k="${k}"] li`).length;
 el.textContent=`${count("c")} confirmed · ${count("u")} unclear · ${count("m")} missing`;
+["c","u","m","d","q"].forEach(k=>{
+  const secEl=$(`section[data-k="${k}"]`);
+  if(!secEl)return;
+  const list=secEl.querySelector("ul,ol");
+  const hasItems=list&&list.querySelectorAll("li").length>0;
+  let emptyEl=secEl.querySelector(".empty-sec");
+  if(!hasItems&&!emptyEl&&list){
+    emptyEl=document.createElement("p");
+    emptyEl.className="empty-sec";
+    emptyEl.textContent="None found — use + Add a line to add one.";
+    secEl.insertBefore(emptyEl,list);
+  }else if(hasItems&&emptyEl){
+    emptyEl.remove();
+  }
+});
 }
 
 function addRow(k){
 const sEl=$(`section[data-k="${k}"]`),list=sEl.querySelector("ul,ol");
 let x;
-if(k==="m")x=li(`<strong contenteditable="true" role="textbox" aria-label="Edit missing decision topic" data-f="t">New decision</strong><span class="q" contenteditable="true" role="textbox" aria-label="Edit missing decision question" data-f="a">Question</span>`);
+if(k==="m")x=li('<span class="prio prio-important">Important</span><strong contenteditable="true" role="textbox" aria-label="Edit missing decision topic" data-f="t">New decision</strong><span class="q" contenteditable="true" role="textbox" aria-label="Edit missing decision question" data-f="a">Question</span>');
 else if(k==="u")x=li(E("Quoted wording","q","t","Edit unclear quote")+'<span class="w">Added by you</span>');
+else if(k==="q")x=li('<span class="prio prio-important" data-f="p">Important</span>'+E("New question","","t","Edit client question"));
 else x=li(E("New line","","t","Edit added item"),{cb:k==="d"});
 list.appendChild(x);
+hasUserEdits=true;
 updateSummaryCounts();
 const f=x.querySelector("[contenteditable]");
 f.focus();
@@ -297,18 +378,22 @@ function toMd(){
 const g=(k,fn)=>[...document.querySelectorAll(`section[data-k="${k}"] li`)].map(fn).filter(Boolean).join("\n")||"- None";
 const t=l=>{const el=l.querySelector('[data-f="t"]');return el?el.innerText.trim():""};
 const briefLines=g("b",l=>{
+const lbl=t(l);
+if(!lbl)return "";
 const valEl=l.querySelector('[data-f="v"]');
 const val=valEl?valEl.innerText.trim():"";
-return `- **${t(l)}:** ${val||"To be confirmed"}`;
+return `- **${lbl}:** ${val||"To be confirmed"}`;
 });
-let m="# Project brief\n\n## Draft brief\n"+briefLines;
-m+="\n\n## Confirmed requirements\n"+g("c",l=>"- "+t(l));
-m+="\n\n## Unclear wording\n"+g("u",l=>`- “${t(l)}” (${l.querySelector(".w").innerText})`);
-m+="\n\n## Decisions still missing\n"+g("m",l=>`- **${t(l)}:** ${l.querySelector('[data-f="a"]').innerText.trim()}`);
+const sel=$("#ptype-select");
+const typeLine=sel&&sel.selectedOptions&&sel.selectedOptions[0]?`\n**Project type:** ${sel.selectedOptions[0].textContent}\n`:"";
+let m=`# Project brief\n${typeLine}\n## Draft brief\n`+briefLines;
+m+="\n\n## Confirmed requirements\n"+g("c",l=>{const s=t(l);return s?"- "+s:"";});
+m+="\n\n## Unclear wording\n"+g("u",l=>{const s=t(l),w=l.querySelector(".w");return s?`- “${s}” (${w?w.innerText:"Unclear"})`:"";});
+m+="\n\n## Decisions still missing\n"+g("m",l=>{const topic=t(l),ansEl=l.querySelector('[data-f="a"]'),ans=ansEl?ansEl.innerText.trim():"";return (topic||ans)?`- **${topic||"Decision"}:** ${ans}`:"";});
 m+="\n\n## Original request\n"+$("blockquote.orig").innerText.trim().split("\n").map(x=>"> "+x).join("\n");
-m+="\n\n## Deliverables checklist\n"+g("d",l=>`- [${l.querySelector("input").checked?"x":" "}] ${t(l)}`);
+m+="\n\n## Deliverables checklist\n"+g("d",l=>{const s=t(l),cb=l.querySelector("input");return s?`- [${cb&&cb.checked?"x":" "}] ${s}`:"";});
 let n=0;
-m+="\n\n## Questions for the client\n"+g("q",l=>`${++n}. ${t(l)}`);
+m+="\n\n## Questions for the client\n"+g("q",l=>{const s=t(l),p=l.querySelector('[data-f="p"]'),prio=p?p.innerText.trim():"";return s?`${++n}. ${prio?"["+prio+"] ":""}${s}`:"";});
 return m+"\n";
 }
 
@@ -345,21 +430,27 @@ signal
 });
 let data=null;
 try{data=await res.json()}catch{}
-if(res.status===400){
+if(res.status===400||res.status===413){
 const err=new Error((data&&data.error)||"Invalid request.");
 err.isValidation=true;
 throw err;
 }
 if(!res.ok||!data||data.error==="ai_unavailable"){
-return null;
+const retryHdr=Number(res.headers&&res.headers.get&&res.headers.get("Retry-After"));
+const retryAfterSec=(data&&data.retryAfterSec)||(!Number.isNaN(retryHdr)&&retryHdr>0?retryHdr:null);
+return {
+  result:null,
+  fallbackReason:(data&&data.reason)||(res.status===429?"rate_limited":"upstream_error"),
+  retryAfterSec
+};
 }
 if(!Array.isArray(data.confirmed)||!Array.isArray(data.unclear)||!Array.isArray(data.missing)){
-return null;
+return {result:null,fallbackReason:"upstream_error",retryAfterSec:null};
 }
-return {...data,mode:data.mode==="ai"?"ai":"rules"};
+return {result:{...data,mode:data.mode==="ai"?"ai":"rules"},fallbackReason:null,retryAfterSec:null};
 }
 
-async function run(){
+async function run(opts={}){
 if(isDrafting)return;
 const state=updateCounter();
 if(state.trimmedLen===0){
@@ -376,6 +467,7 @@ if(state.over){
 $("#req").focus();
 return;
 }
+if(!opts.skipConfirm&&!confirmDiscardEdits())return;
 
 setError("");
 const t=state.trimmed;
@@ -385,13 +477,19 @@ const seq=++requestSeq;
 if(activeController)activeController.abort();
 const controller=new AbortController();
 activeController=controller;
-const timeoutId=setTimeout(()=>controller.abort(),API_TIMEOUT_MS);
+let timedOut=false;
+const timeoutId=setTimeout(()=>{timedOut=true;controller.abort();},API_TIMEOUT_MS);
 
 setLoading(true);
 try{
 let result=null;
+let fallbackMeta={};
 try{
-result=await fetchAnalysis(t,controller.signal);
+const outcome=await fetchAnalysis(t,controller.signal);
+result=outcome.result;
+if(!result&&outcome.fallbackReason){
+  fallbackMeta={reason:outcome.fallbackReason,retryAfterSec:outcome.retryAfterSec};
+}
 }catch(err){
 if(seq!==requestSeq)return;
 if(err&&err.isValidation){
@@ -400,6 +498,7 @@ $("#req").focus();
 return;
 }
 result=null;
+fallbackMeta={reason:timedOut?"client_timeout":"network_error",retryAfterSec:null};
 }
 
 if(seq!==requestSeq)return;
@@ -407,7 +506,7 @@ if(!result){
 result=analyse(t);
 result.mode="rules";
 }
-render(result,t);
+render(result,t,fallbackMeta);
 }finally{
 clearTimeout(timeoutId);
 if(activeController===controller)activeController=null;
@@ -427,23 +526,29 @@ setTimeout(()=>target.classList.remove("pulse"),1400);
 }
 
 $("#req").addEventListener("input",updateCounter);
-$("#go").addEventListener("click",run);
+$("#go").addEventListener("click",()=>run());
 $("#clr").addEventListener("click",()=>{
+if(!isDrafting&&!confirmDiscardEdits())return;
 requestSeq++;
 if(activeController){activeController.abort();activeController=null;}
 setLoading(false);
+hasUserEdits=false;
+currentResult=null;
+currentInputText="";
+currentFallbackMeta={};
 $("#req").value="";
 setError("");
 updateCounter();
-$("#out").innerHTML='<div class="panel empty">Your draft brief will appear here. Every line stays editable.</div>';
+$("#out").innerHTML=EMPTY_GUIDE_HTML;
 try{localStorage.removeItem("br_req")}catch{}
 });
 
 ["s1","s2"].forEach(i=>$("#"+i).addEventListener("click",()=>{
 if(isDrafting)return;
+if(!confirmDiscardEdits())return;
 $("#req").value=SAMPLES[i];
 updateCounter();
-run();
+run({skipConfirm:true});
 }));
 
 document.addEventListener("click",e=>{
@@ -462,7 +567,7 @@ setTimeout(()=>URL.revokeObjectURL(url),1000);
 return;
 }
 const rmBtn=e.target.closest(".x");
-if(rmBtn){rmBtn.closest("li").remove();updateSummaryCounts();return;}
+if(rmBtn){rmBtn.closest("li").remove();hasUserEdits=true;updateSummaryCounts();return;}
 const addBtn=e.target.closest("[data-add]");
 if(addBtn){addRow(addBtn.dataset.add);return;}
 const refEl=e.target.closest(".quote-ref");
@@ -482,6 +587,7 @@ if(liEl&&liEl.dataset.quote)pulseQuote(liEl.dataset.quote);
 });
 
 document.addEventListener("input",e=>{
+if(e.target.closest&&e.target.closest("#out [contenteditable]"))hasUserEdits=true;
 const briefSec=e.target.closest('section[data-k="b"]');
 if(briefSec&&e.target.dataset.f==="v"){
 const val=e.target.innerText.trim();
@@ -490,7 +596,26 @@ e.target.classList.toggle("tbc",!val||val==="To be confirmed");
 });
 
 document.addEventListener("change",e=>{
-if(e.target.type==="checkbox")e.target.closest("li").classList.toggle("done",e.target.checked);
+if(e.target&&e.target.id==="ptype-select"&&currentResult){
+  if(!confirmDiscardEdits()){
+    e.target.value=currentResult.projectType||"other";
+    return;
+  }
+  const updated=applyProjectType(currentResult,e.target.value,currentInputText);
+  render(updated,currentInputText,currentFallbackMeta);
+  return;
+}
+if(e.target.type==="checkbox"){hasUserEdits=true;e.target.closest("li").classList.toggle("done",e.target.checked);}
+});
+
+window.addEventListener("beforeunload",e=>{
+if(hasUserEdits){e.preventDefault();e.returnValue="";}
+});
+
+window.addEventListener("pageshow",()=>{
+requestSeq++;
+if(activeController){activeController.abort();activeController=null;}
+setLoading(false);
 });
 
 try{const v=localStorage.getItem("br_req");if(v)$("#req").value=v}catch{}

@@ -516,6 +516,12 @@ async function main() {
     assert(timeoutMatch && Number(timeoutMatch[1]) >= 19000, "Frontend API_TIMEOUT_MS must allow >= 19s for 18s server timeout");
     assert(html.includes('id="loading-note"') && html.includes("Analysis in progress"));
     assert(html.includes("Analyzing request…") && html.includes("controller.abort()"));
+    assert(html.includes('id="ptype-select"') && html.includes("applyProjectType("));
+    assert(html.includes("fallbackReasonMessage(") && html.includes("rate_limited"));
+    assert(html.includes("beforeunload") && html.includes("pageshow") && html.includes("confirmDiscardEdits"));
+    assert(html.includes("Ready in 3 quick steps") && html.includes("empty-sec"));
+    assert(html.includes("p{L}") && html.includes("p{N}_") && html.includes("&#39;"));
+    assert(!html.includes(".k-sug{border-left-color:var(--mute);opacity:.92}"));
   });
 
   const server = createAppServer();
