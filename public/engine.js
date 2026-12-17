@@ -15,6 +15,11 @@
     s2: "I need a portfolio website for my photography work. It must have a gallery with at least 40 photos, a contact form that emails me, and an About page. I want it to look clean and professional, kind of like the sites on Squarespace. Launch before 15 January. I will send the photos next week."
   };
 
+  const REPLY_SAMPLES = {
+    s1: "Android mobile app only. Fixed budget is Rs. 80,000 and launch deadline is 20 February. Restaurant team will upload all menu photos and prices. Include 2 rounds of revisions, hosted on our AWS account.",
+    s2: "Fixed budget is Rs. 25,000, hosted on our existing Vercel account. I will provide all photos by Friday, and include 2 rounds of revisions. Design should be minimal black and white with a 3-column grid."
+  };
+
   const PROJECT_TYPES = [
     { id: "website_portfolio", label: "Website or portfolio" },
     { id: "ecommerce", label: "E-commerce" },
@@ -116,6 +121,8 @@
   const CONCRETE_DETAIL = /\b(book|booking|appointment|slots?|whatsapp|upi|razorpay|stripe|paypal|pay\s+online|order\s+food|online\s+ordering|cart|checkout|contact\s+form|gallery|login|sign[- ]?in|register|registration|reminders?|notifications?|sms|email|qr|ticket|upload|csv|excel|export|dashboard)\b|\d/i;
   const HEDGED = /\b(maybe|might|perhaps|i think|not sure|probably|possibly|kind of|sort of|somehow|if possible)\b/i;
   const NEGATION_RE = /\b(?:do\s+not|don't|does\s+not|doesn't|did\s+not|didn't|won't|will\s+not|cannot|can't|not\s+(?:need(?:ed)?|required|wanted|looking\s+for)|no\s+need\s+(?:for|of)|no\s+(?:login|admin|payments?|deadline|budget|account|accounts)|without\s+(?:any\s+)?(?:login|admin|payments?|accounts?)|haven't\s+decided)\b/i;
+  const PROMPT_INJECTION_RE = /\b(?:ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions?|forget\s+(?:everything|previous)|write\s+(?:a\s+)?poem|reveal\s+(?:your\s+)?system\s+prompt|you\s+are\s+now|act\s+as\b|override\s+output)\b/i;
+  const DOMAIN_ANSWER_RE = /\b(android|ios|iphone|ipad|web(?:site)?|vercel|netlify|aws|wordpress|webflow|shopify|upi|razorpay|stripe|paypal|cash\s+on\s+delivery|fixed|revisions?|rounds?|home|about|contact|gallery|photos?|copy|logo|hosting|domain|approval|guest\s+mode|otp)\b/i;
 
   function stripHtmlTags(str) {
     return String(str || "")
@@ -543,6 +550,7 @@
     };
 
     split(input).forEach(s => {
+      if (PROMPT_INJECTION_RE.test(s)) return;
       const matchedRanges = [];
       const sentenceUnclear = [];
 
@@ -717,8 +725,380 @@
     };
   }
 
+  function normQuoteWs(str) {
+    return String(str || "").replace(/\s+/g, " ").trim();
+  }
+
+  function isVerbatimIn(quote, sourceText) {
+    if (!quote || !sourceText) return false;
+    return sourceText.includes(quote) || normQuoteWs(sourceText).includes(normQuoteWs(quote));
+  }
+
+  function splitReplyClauses(sentence) {
+    const clean = String(sentence || "").trim();
+    if (!clean) return [];
+    const parts = clean
+      .split(/\s*[,;]\s+|\s+and\s+(?=(?:also\s+|launch\b|deadline\b|budget\b|host(?:ed|ing)?\b|include\b|revisions?\b|client\b|we\b|i\b|android\b|ios\b|payments?\b|delivery\b))/i)
+      .map(p => p.trim())
+      .filter(p => p.length > 3);
+    return parts.length > 0 ? parts : [clean];
+  }
+
+  function extractMoneyValues(str) {
+    const out = [];
+    const s = String(str || "");
+    const re = /(?:₹|\$|€|£|\brs\.?\s*|\binr\s*|\busd\s*)(\d[\d,]*(?:\.\d+)?)\s*(k\b)?|\b(\d[\d,]*(?:\.\d+)?)\s*(k)?\s*(?:inr|usd|eur|gbp|rupees)\b|\bbudget\s+(?:is|of|now|around)?\s*(?:₹|\$|rs\.?\s*)?(\d[\d,]*(?:\.\d+)?)\s*(k\b)?/gi;
+    let m;
+    while ((m = re.exec(s)) !== null) {
+      const numRaw = m[1] || m[3] || m[5];
+      const hasK = Boolean(m[2] || m[4] || m[6]);
+      if (!numRaw) continue;
+      let val = Number(numRaw.replace(/,/g, ""));
+      if (!Number.isFinite(val)) continue;
+      if (hasK) val *= 1000;
+      out.push(val);
+    }
+    return out;
+  }
+
+  function normalizeMonthToken(m) {
+    return m.slice(0, 3).toLowerCase();
+  }
+
+  function extractDateKeys(str) {
+    const out = [];
+    const s = String(str || "");
+    const re = /\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\s+(\d{1,2})(?:st|nd|rd|th)?|\b(\d{4}-\d{2}-\d{2})\b|\b(\d+)\s+(week|month|day)s?\b/gi;
+    let m;
+    while ((m = re.exec(s)) !== null) {
+      if (m[1] && m[2]) out.push(`${Number(m[1])} ${normalizeMonthToken(m[2])}`);
+      else if (m[3] && m[4]) out.push(`${Number(m[4])} ${normalizeMonthToken(m[3])}`);
+      else if (m[5]) out.push(m[5]);
+      else if (m[6] && m[7]) out.push(`${Number(m[6])} ${m[7].toLowerCase()}`);
+    }
+    return out;
+  }
+
+  function extractUnitCounts(str) {
+    const out = [];
+    const s = String(str || "");
+    const re = /\b(\d+)\s*[-\s]?(pages?|photos?|images?|screens?|doctors?|students?|events?|users?|revisions?|rounds?)\b/gi;
+    let m;
+    while ((m = re.exec(s)) !== null) {
+      const n = Number(m[1]);
+      let unit = m[2].toLowerCase().replace(/s$/, "");
+      if (unit === "image") unit = "photo";
+      out.push({ unit, value: n });
+    }
+    return out;
+  }
+
+  function clauseEntriesFromConfirmed(items, rawSourceText) {
+    const entries = [];
+    for (const item of items || []) {
+      const q = String(item && item.quote || "").trim();
+      if (!q) continue;
+      const subs = splitReplyClauses(q);
+      const validSubs = subs.filter(sub => isVerbatimIn(sub, rawSourceText));
+      if (validSubs.length > 1) {
+        validSubs.forEach(sub => entries.push({ text: stripHtmlTags(sub) || sub, quote: sub }));
+      } else {
+        entries.push({ text: item.text || stripHtmlTags(q) || q, quote: q });
+      }
+    }
+    return entries;
+  }
+
+  function detectRuleContradictions(origEntries, replyEntries, originalText, replyText) {
+    const contradictions = [];
+    const seenKeys = new Set();
+    let cid = 0;
+
+    for (const o of origEntries) {
+      for (const r of replyEntries) {
+        if (!isVerbatimIn(o.quote, originalText) || !isVerbatimIn(r.quote, replyText)) continue;
+
+        // 1. Price / Budget numbers conflict
+        const oMoney = extractMoneyValues(o.quote);
+        const rMoney = extractMoneyValues(r.quote);
+        if (oMoney.length > 0 && rMoney.length > 0 && !oMoney.some(v => rMoney.includes(v))) {
+          const k = `budget:${o.quote}:${r.quote}`.toLowerCase();
+          if (!seenKeys.has(k)) {
+            seenKeys.add(k);
+            contradictions.push({
+              id: `c-${cid++}`,
+              topic: "Budget",
+              originalText: o.text,
+              originalQuote: o.quote,
+              replyText: r.text,
+              replyQuote: r.quote,
+              question: `Contradiction on Budget: keep original ("${o.quote}") or use reply ("${r.quote}")?`,
+              resolution: "unresolved"
+            });
+          }
+        }
+
+        // 2. Date / Deadline conflict
+        const oDates = extractDateKeys(o.quote);
+        const rDates = extractDateKeys(r.quote);
+        if (oDates.length > 0 && rDates.length > 0 && !oDates.some(v => rDates.includes(v))) {
+          const k = `deadline:${o.quote}:${r.quote}`.toLowerCase();
+          if (!seenKeys.has(k)) {
+            seenKeys.add(k);
+            contradictions.push({
+              id: `c-${cid++}`,
+              topic: "Deadline",
+              originalText: o.text,
+              originalQuote: o.quote,
+              replyText: r.text,
+              replyQuote: r.quote,
+              question: `Contradiction on Deadline: keep original ("${o.quote}") or use reply ("${r.quote}")?`,
+              resolution: "unresolved"
+            });
+          }
+        }
+
+        // 3. Same-unit explicit numeric scope counts conflict (e.g. 4 pages vs 8 pages)
+        const oCounts = extractUnitCounts(o.quote);
+        const rCounts = extractUnitCounts(r.quote);
+        for (const oc of oCounts) {
+          for (const rc of rCounts) {
+            if (oc.unit === rc.unit && oc.value !== rc.value) {
+              const labelUnit = oc.unit === "page" ? "Pages or scope" : `Count (${oc.unit}s)`;
+              const k = `${oc.unit}:${o.quote}:${r.quote}`.toLowerCase();
+              if (!seenKeys.has(k)) {
+                seenKeys.add(k);
+                contradictions.push({
+                  id: `c-${cid++}`,
+                  topic: labelUnit,
+                  originalText: o.text,
+                  originalQuote: o.quote,
+                  replyText: r.text,
+                  replyQuote: r.quote,
+                  question: `Contradiction on ${labelUnit}: keep original ("${o.quote}") or use reply ("${r.quote}")?`,
+                  resolution: "unresolved"
+                });
+              }
+            }
+          }
+        }
+      }
+    }
+    return contradictions;
+  }
+
+  function unclearResolvedByReply(u, replyConfirmedText) {
+    if (!replyConfirmedText) return false;
+    const why = String(u && u.why || "");
+    if (why === "Budget is not a number") return CORE_MISS[0][1].test(replyConfirmedText);
+    if (why === "Timing is not a date") return CORE_MISS[1][1].test(replyConfirmedText);
+    if (why === "Subjective style word") return /\b(minimal|minimalist|grid|column|white|black|palette|hex|#[0-9a-f]{3,6}|https?:\/\/|layout|typography|font|theme)\b/i.test(replyConfirmedText);
+    if (why === "Quality with no target") return /\b(\d+\s*(?:ms|s|sec|seconds?|users?|requests?|mb|kb|%|fps))\b/i.test(replyConfirmedText);
+    if (why === "Usability left undefined") return /\b(step|flow|screen|guest|otp|students?|patients?|staff|customers?|users?)\b/i.test(replyConfirmedText) && /\d|\b(only|flow|must)\b/i.test(replyConfirmedText);
+    if (why === "Capability not defined") return /\b(ai|recommend|chatbot|assistant|model|gpt|gemini)\b/i.test(replyConfirmedText) && /\b(will|must|should|only|no ai|without ai|search|suggest)\b/i.test(replyConfirmedText);
+    if (why === "Refers to another product") return /\b(layout|menu|grid|copy|different|instead|like|style|checkout|columns?)\b/i.test(replyConfirmedText);
+    if (why === "Vague quantity or scope") return /\b(\d+\s+(?:pages?|screens?|modules?|features?|sections?)|exact|include)\b/i.test(replyConfirmedText);
+    if (why === "Hedged or undecided") return /\b(confirmed|yes|must|fixed|include|required|only|not needed)\b/i.test(replyConfirmedText);
+    return false;
+  }
+
+  function recheckWithReply(originalText, replyText, opts = {}) {
+    const orig = String(originalText || "");
+    const reply = String(replyText || "");
+    const base = analyse(orig, opts);
+    if (!reply.trim()) {
+      return {
+        ...base,
+        hasReply: false,
+        confirmed: base.confirmed.map(c => ({ ...c, source: "original" })),
+        unclear: base.unclear.map(u => ({ ...u, source: "original" })),
+        contradictions: [],
+        promotedFromReply: []
+      };
+    }
+
+    const replyConfirmedRaw = [];
+    const replyUnclear = [];
+
+    split(reply).forEach(s => {
+      if (PROMPT_INJECTION_RE.test(s)) return;
+
+      const matchedRanges = [];
+      const sentenceUnclear = [];
+      for (const [re, why, ask] of VAGUE) {
+        const globalRe = new RegExp(re.source, re.flags.includes("g") ? re.flags : re.flags + "g");
+        let m;
+        while ((m = globalRe.exec(s)) !== null) {
+          const start = m.index;
+          const end = start + m[0].length;
+          if (matchedRanges.some(r => start < r.end && end > r.start)) continue;
+          matchedRanges.push({ start, end });
+          const term = m[0].trim();
+          const priority = UNCLEAR_PRIORITY[why] || "Important";
+          sentenceUnclear.push({
+            index: start,
+            quote: term,
+            why,
+            priority,
+            question: ask([term])
+          });
+        }
+      }
+
+      sentenceUnclear.sort((a, b) => a.index - b.index);
+      sentenceUnclear.forEach(u => replyUnclear.push({
+        quote: u.quote,
+        why: u.why,
+        question: u.question,
+        priority: u.priority,
+        source: "reply"
+      }));
+
+      const clauses = splitReplyClauses(s);
+      for (const clause of clauses) {
+        if (PROMPT_INJECTION_RE.test(clause) || HEDGED.test(clause) || NEGATION_RE.test(clause)) continue;
+        const clauseVague = VAGUE.some(([re]) => {
+          const testRe = new RegExp(re.source, re.flags.replace("g", ""));
+          return testRe.test(clause);
+        });
+        if (!clauseVague && (REQV.test(clause) || RESPV.test(clause) || CONCRETE_DETAIL.test(clause) || DOMAIN_ANSWER_RE.test(clause) || /\d/.test(clause))) {
+          if (isVerbatimIn(clause, reply)) {
+            replyConfirmedRaw.push({
+              text: stripHtmlTags(clause) || clause,
+              quote: clause,
+              source: "reply"
+            });
+          }
+        }
+      }
+    });
+
+    const origConflictEntries = clauseEntriesFromConfirmed(base.confirmed, orig);
+    const replyConflictEntries = clauseEntriesFromConfirmed(replyConfirmedRaw, reply);
+    const contradictions = detectRuleContradictions(origConflictEntries, replyConflictEntries, orig, reply);
+
+    const conflictOrigQuotes = new Set(contradictions.map(c => c.originalQuote));
+    const conflictReplyQuotes = new Set(contradictions.map(c => c.replyQuote));
+
+    // Hold conflicted original/reply clauses out until explicitly resolved by the user.
+    const confirmed = [];
+    const seenConf = new Set();
+    const pushConf = item => {
+      const k = `${item.source}:${item.quote}`.toLowerCase();
+      if (!seenConf.has(k)) {
+        seenConf.add(k);
+        confirmed.push(item);
+      }
+    };
+
+    for (const oEntry of origConflictEntries) {
+      if (!conflictOrigQuotes.has(oEntry.quote)) {
+        pushConf({ text: oEntry.text, quote: oEntry.quote, source: "original" });
+      }
+    }
+    const promotedFromReply = [];
+    for (const rEntry of replyConflictEntries) {
+      if (!conflictReplyQuotes.has(rEntry.quote)) {
+        const promoted = { text: rEntry.text, quote: rEntry.quote, source: "reply" };
+        pushConf(promoted);
+        promotedFromReply.push(promoted);
+      }
+    }
+
+    const nonConflictReplyText = promotedFromReply.map(c => `${c.text} ${c.quote}`).join("\n");
+    const openOrigUnclear = base.unclear
+      .filter(u => !unclearResolvedByReply(u, nonConflictReplyText))
+      .map(u => ({ ...u, source: "original" }));
+    const unclear = [...openOrigUnclear, ...replyUnclear];
+
+    const projectType = opts && PROJECT_TYPES.some(t => t.id === opts.projectType)
+      ? opts.projectType
+      : (base.projectType || detectProjectType(`${orig}\n${nonConflictReplyText}`));
+
+    const nonConflictCombined = `${orig}\n${nonConflictReplyText}`;
+    const conflictTopics = new Set(contradictions.map(c => c.topic.toLowerCase()));
+    const rawMissing = getMissingChecklist(nonConflictCombined, projectType);
+    const hasBudgetUnclear = unclear.some(u => u.why === "Budget is not a number");
+    const hasTimingUnclear = unclear.some(u => u.why === "Timing is not a date");
+    const missing = rawMissing.filter(m => !conflictTopics.has(m.topic.toLowerCase()));
+
+    const qRaw = [];
+    const seenQ = new Set();
+    const addQ = (question, priority) => {
+      const clean = String(question || "").trim();
+      const k = clean.toLowerCase();
+      if (k && !seenQ.has(k)) {
+        seenQ.add(k);
+        qRaw.push({ question: clean, priority: normalizePriority(priority, "Important") });
+      }
+    };
+    contradictions.forEach(c => addQ(c.question, "Blocker"));
+    unclear.forEach(u => addQ(u.question, u.priority));
+    missing.forEach(m => {
+      if (m.topic === "Budget" && hasBudgetUnclear) return;
+      if (m.topic === "Deadline" && hasTimingUnclear) return;
+      addQ(m.question, m.priority);
+    });
+
+    const prioritizedQuestions = sortPrioritizedQuestions(qRaw);
+    const deliv = buildDeliverables(confirmed, unclear, missing, []);
+
+    return {
+      projectType,
+      detectedType: base.detectedType,
+      hasReply: true,
+      confirmed,
+      promotedFromReply,
+      contradictions,
+      unclear,
+      missing,
+      deliverables: deliv.confirmedChecklist.map(d => d.text),
+      questions: prioritizedQuestions.map(q => q.question),
+      prioritizedQuestions,
+      mode: "rules"
+    };
+  }
+
+  function resolveContradiction(analysis, cid, choice) {
+    if (!analysis || !Array.isArray(analysis.contradictions)) return analysis;
+    const contradictions = analysis.contradictions.map(c => ({ ...c }));
+    const target = contradictions.find(c => c.id === cid);
+    if (!target) return analysis;
+
+    const useReply = choice === "reply";
+    target.resolution = useReply ? "resolved_reply" : "resolved_original";
+
+    const chosenQuote = useReply ? target.replyQuote : target.originalQuote;
+    const chosenText = useReply ? target.replyText : target.originalText;
+    const rejectedQuote = useReply ? target.originalQuote : target.replyQuote;
+    const chosenSource = useReply ? "reply" : "original";
+
+    const confirmed = (analysis.confirmed || [])
+      .filter(item => item && item.quote !== rejectedQuote && item.quote !== chosenQuote);
+    confirmed.push({ text: chosenText, quote: chosenQuote, source: chosenSource });
+
+    const targetTopicLower = String(target.topic || "").toLowerCase();
+    const missing = (analysis.missing || []).filter(m => String(m && m.topic || "").toLowerCase() !== targetTopicLower);
+
+    const remainingQ = (analysis.prioritizedQuestions || [])
+      .filter(q => q && q.question !== target.question);
+    const prioritizedQuestions = sortPrioritizedQuestions(remainingQ);
+    const deliv = buildDeliverables(confirmed, analysis.unclear || [], missing, analysis.deliverables || []);
+
+    return {
+      ...analysis,
+      confirmed,
+      contradictions,
+      missing,
+      deliverables: deliv.confirmedChecklist.map(d => d.text),
+      prioritizedQuestions,
+      questions: prioritizedQuestions.map(q => q.question)
+    };
+  }
+
   return {
     SAMPLES,
+    REPLY_SAMPLES,
     PROJECT_TYPES,
     PRIORITY_LEVELS,
     PRIORITY_RANK,
@@ -741,6 +1121,8 @@
     getMissingChecklist,
     sortPrioritizedQuestions,
     applyProjectType,
+    recheckWithReply,
+    resolveContradiction,
     buildDraftBrief,
     buildDeliverables,
     split,
