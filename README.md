@@ -16,7 +16,7 @@ BriefReady turns a raw, ambiguous client message into an editable **Draft brief*
 
 1. Open **https://briefready-orpin-mu.vercel.app/** (**No account or login required. Paste a request or click an example.**) and click **Restaurant app** (wait for the **`AI draft`** badge).
 2. Click any quote reference or prioritised question (`Blocker` / `Important` / `Nice to have`), inspect **Draft brief** and **Deliverables checklist** (`To be confirmed` for unresolved fields; unconfirmed suggestions isolated below), change the detected project type dropdown if desired, and edit any line inline.
-3. Click **Try reply example** (or **Try conflict example**), click **Re-check with reply** (resolve any flagged **Contradictions to resolve** with **Keep original** / **Use reply**), then click **Copy brief** or **Download .md**. *(Optional: block `/api/analyze` in DevTools Network tab to inspect the automatic **`Rule-based draft (AI unavailable)`** fallback.)*
+3. Click **Try reply example** (or **Try conflict example (both boxes)**), click **Re-check with reply** (resolve any flagged **Contradictions to resolve** with **Keep original** / **Use reply**), then click **Copy brief** or **Download .md**. *(Optional: block `/api/analyze` in DevTools Network tab to inspect the automatic **`Rule-based draft (AI unavailable)`** fallback.)*
 
 ---
 
@@ -48,7 +48,7 @@ BriefReady turns a raw, ambiguous client message into an editable **Draft brief*
 │   ├── real-requests.json  # [TODO] Real anonymised labelled evaluation corpus template + labelling instructions
 │   ├── run.js              # Live/local batch runner (rules vs AI quote check & latency comparison)
 │   ├── score-real.js       # Improvement 3 evaluation harness (Confirmed grounding, vague false confirmations, gap recall)
-│   └── unit.js             # Automated unit and HTTP integration test suite (22 tests)
+│   └── unit.js             # Automated unit and HTTP integration test suite (23 tests)
 ├── vercel.json             # Vercel static public/ + api/ routing (/health → /api/health) and security headers
 ├── .env.example            # Environment variable placeholders (no secrets)
 ├── SUBMISSION.md           # Round 3 submission summary, improvements status, test outputs, and [TODO] checklist
@@ -130,7 +130,7 @@ npm test
 npm run score:real
 ```
 
-- `npm test` (`node tests/unit.js`) runs **22 automated unit and HTTP integration checks** (rule engine, Confirmed-only brief/checklist, responsibilities, project types + priorities, client reply re-check + contradictions, validation + HTTP `413` + rate limits + fallback reason codes, gated `/health?probe=ai`, mocked Gemini responses & dual-model timeout fallback, emoji/Devanagari/long-line/burst resilience, and Improvement 3 harness tests).
+- `npm test` (`node tests/unit.js`) runs **23 automated unit and HTTP integration checks** (rule engine, Confirmed-only brief/checklist, responsibilities, project types + priorities, client reply re-check + contradictions, Step 3 portfolio + conflict regression across AI & rules, validation + HTTP `413` + rate limits + fallback reason codes, gated `/health?probe=ai`, mocked Gemini responses & dual-model timeout fallback, emoji/Devanagari/long-line/burst resilience, and Improvement 3 harness tests).
 - `npm run score:real` (`node tests/score-real.js`) runs the Improvement 3 evaluation harness against `tests/real-requests.json` (skips `[TODO]` template items and refuses to report fabricated metrics until real labelled requests are supplied). Once real requests are filled in:
   ```bash
   node tests/score-real.js --mode=rules
@@ -206,7 +206,7 @@ See [survey-evidence.md](survey-evidence.md) for the full anonymous 6-question R
 ## Known Limitations
 
 - **Real labelled evaluation corpus still `[TODO]`:** `tests/real-requests.json` provides the anonymised labelling schema, instructions, and `tests/score-real.js` scoring harness, but still contains only a `[TODO]` placeholder until real anonymised freelancer/client requests are added by the team. **No accuracy percentage is claimed** for either mode yet. The 10 cases in [`tests/requests.json`](tests/requests.json) are strictly **SYNTHETIC dev cases**.
-- **Round 3 live Gemini AI evaluation pending deployment & quota approval:** Round 3 AI behavior in `api/analyze.js` (project types, priorities, client reply re-check, contradictions) is thoroughly verified with `22/22` automated tests using mocked Gemini responses and local rules-mode browser runs; live Round 3 end-to-end Gemini evaluation awaits pushing the Round 3 commits to Vercel and running `tests/run.js` / `tests/score-real.js` with team quota approval.
+- **Round 3 live Gemini AI evaluation pending deployment & quota approval:** Round 3 AI behavior in `api/analyze.js` (project types, priorities, client reply re-check, contradictions) is thoroughly verified with `23/23` automated tests using mocked Gemini responses and local rules-mode browser runs; live Round 3 end-to-end Gemini evaluation awaits pushing the Round 3 commits to Vercel and running `tests/run.js` / `tests/score-real.js` with team quota approval.
 - **Free-tier Gemini rate limits & latency:** Free-tier `RPM`/`RPD` limits can return HTTP `429` or time out under concurrent judge usage; BriefReady automatically falls back to `public/engine.js` (`Rule-based draft (AI unavailable)` with clear retry/reason notices).
 - **Rule-engine English heuristic boundaries:** `public/engine.js` targets English client phrasing; non-English requests (verified cleanly with Devanagari and emoji-only inputs) degrade safely into Missing/Unclear scoping prompts without hallucinating `Confirmed` facts, though multi-language parsing requires future rules or AI mode.
 - **Stateless per-instance IP limiter:** The `10` requests/minute rate limit in `api/analyze.js` lives in serverless process memory and resets across cold starts or multiple instances.

@@ -5,7 +5,7 @@
 - **Repository URL:** https://github.com/Nitish-Manikyam/briefready
 - **Access:** **No account or login required. Paste a request or click an example.**
 
-> **Deployment status note:** Round 3 code, hardening, documentation, and local automated/browser tests (`22/22` unit/HTTP checks + local Chromium E2E runs) are complete on local `main`. Pushing to GitHub (`origin/main`) deploys these Round 3 updates to Vercel (`https://briefready-orpin-mu.vercel.app/`), which currently serves the Round 2 build (`b06473d`) until push confirmation.
+> **Deployment status note:** Round 3 code, hardening, documentation, and local automated/browser tests (`23/23` unit/HTTP checks + local Chromium E2E runs) are complete on local `main`. Pushing to GitHub (`origin/main`) deploys these Round 3 updates to Vercel (`https://briefready-orpin-mu.vercel.app/`), which currently serves the Round 2 build (`b06473d`) until push confirmation.
 
 ---
 
@@ -13,7 +13,7 @@
 
 1. Open **https://briefready-orpin-mu.vercel.app/** (**No account or login required. Paste a request or click an example.**) and click **Restaurant app** (or follow the collapsible **Test it in 2 minutes** panel at the top of the page).
 2. Review the detected **Project type**, risk-ranked **Questions to ask the client** (`Blocker`, `Important`, `Nice to have`), **Confirmed requirements** vs **Unclear wording**, **Draft brief** (`To be confirmed` for unresolved fields), and **Deliverables checklist**; click any quote reference to pulse its highlight and edit any line inline.
-3. Click **Try reply example** (or **Try conflict example**), click **Re-check with reply** (resolve any flagged **Contradictions to resolve** via **Keep original** / **Use reply**), then click **Copy brief** or **Download .md**. *(Block `/api/analyze` in DevTools Network tab to inspect automatic **`Rule-based draft (AI unavailable)`** fallback.)*
+3. Click **Try reply example** (or **Try conflict example (both boxes)**), click **Re-check with reply** (resolve any flagged **Contradictions to resolve** via **Keep original** / **Use reply**), then click **Copy brief** or **Download .md**. *(Block `/api/analyze` in DevTools Network tab to inspect automatic **`Rule-based draft (AI unavailable)`** fallback.)*
 
 ---
 
@@ -21,7 +21,7 @@
 
 ### Improvement 1: Client reply re-check (with conservative contradiction detection)
 **Status: Implemented and verified locally in AI schema/verifier (`api/analyze.js`), rule-based fallback (`public/engine.js`), and UI (`public/index.html`).**
-- **How it works:** Users paste client follow-up answers into **Client’s reply (optional)** and click **Re-check with reply** (or load one-click **Try reply example** / **Try conflict example** buttons).
+- **How it works:** Users paste client follow-up answers into **Client’s reply (optional)** and click **Re-check with reply** (or load one-click **Try reply example** / **Try conflict example (both boxes)** buttons).
   - **Rules mode (`recheckWithReply`):** Splits multi-part answers (`splitReplyClauses`, e.g., separating `"60 photos instead of 40"` from `"move launch before 25 January"`), strips prompt-injection lines (`PROMPT_INJECTION_RE`), extracts concrete facts/responsibilities with verbatim reply quotes, promotes answered `Unclear`/`Missing` topics into `Confirmed` (`source: "reply"`, tracked in `promotedFromReply`), keeps unanswered items open, and checks conservative conflicts (`detectRuleContradictions`) on numbers/counts, dates, prices/budgets, and platform swaps.
   - **AI mode (`api/analyze.js`):** Wraps reply text separately inside `<client_reply>...</client_reply>` untrusted data tags, uses `verifyItemSourceQuote` so every `source: "reply"` quote must appear verbatim (whitespace-normalized) inside `reply` (never hallucinated or misattributed from original text), and requires contradictions to carry verified verbatim quotes on **both** sides (`originalQuote` in `original`, `replyQuote` in `reply`) while excluding conflicting items from `confirmed` until resolved.
   - **Non-silent resolution UI (`Contradictions to resolve` + `resolveContradiction`):** Conflicts render side-by-side with **Keep original** and **Use reply** buttons; picking one updates `confirmed`, preserves quotes needed by other resolved conflicts, drops the resolved question, and updates `Draft brief`, `Deliverables checklist`, and highlighted quotes in **Original request** and **Client’s reply**.
@@ -63,7 +63,7 @@ Every Round 3 change below is committed with real timestamps after `16 Dec 2026 
    - **Local dev server hardening (`scripts/dev-server.js`):** Uses fixed base `"http://localhost"` in `new URL(...)` instead of trusting arbitrary `Host` headers.
 3. **Reliability, UX & Concurrency Hardening:**
    - Added **No account or login required. Paste a request or click an example.** plus collapsible **Test it in 2 minutes** `<details>` guide (open by default on desktop `>900px`, closed by default on `<=900px` mobile).
-   - Fixed multi-clause reply splitting (`"60 photos instead of 40 and move launch before 25 January"`) and multi-conflict `resolveContradiction` quote preservation; added **Try conflict example** button.
+   - Fixed multi-clause reply splitting, update-phrasing conflict detection (`instead of`, `actually`, `change to`, `move to`, `now`), Draft brief conflict markers, clean factual brief formatting (`Launch before 25 January`, `Client (photos)`), hosting-account auth exclusion (`Vercel account`), first-person approval/crowd question suppression, `"To be confirmed"` <-> Missing synchronization, and added **Try conflict example (both boxes)** button.
    - Tested and verified `6000`-char single lines (`< 500 ms`), emoji-only strings, Devanagari non-English strings, and `15`-request concurrent HTTP bursts (`10` succeed, `5` cleanly return HTTP `429` JSON `rate_limited` with `Retry-After`).
 
 ---
@@ -71,7 +71,7 @@ Every Round 3 change below is committed with real timestamps after `16 Dec 2026 
 ## Testing Details (Real Executed Outputs)
 
 ### 1. Automated Unit & HTTP Integration Suite (`node tests/unit.js`)
-Executed cleanly in the current Round 3 codebase (**`22 passed, 0 failed`**):
+Executed cleanly in the current Round 3 codebase (**`23 passed, 0 failed`**):
 
 ```text
 PASS: Rule engine matches shared output schema and verbatim quotes on samples
@@ -96,8 +96,9 @@ PASS: POST /api/analyze verifies mocked Gemini response, handles API failures, n
 PASS: POST /api/analyze defaults to 18s total / 8s per-attempt timeout and uses second model when slow first attempt aborts
 PASS: POST /api/analyze handles client reply re-check, <client_reply> untrusted tagging, and drops unverified reply quotes
 PASS: Improvement 3 evaluation harness skips [TODO] placeholders and scores grounding, false confirmations, and gap recall
+PASS: Step 3 regression (Portfolio + conflict reply): fixes contradictions, clean facts, Vercel-account deliverables, photo timing, and smart questions in AI & rules
 
-Unit/integration summary: 22 passed, 0 failed (total 22).
+Unit/integration summary: 23 passed, 0 failed (total 23).
 ```
 
 ### 2. Improvement 3 Real-Request Evaluation Runner (`node tests/score-real.js`)
@@ -110,7 +111,7 @@ No labelled real requests found yet (1 [TODO] placeholder(s) in real-requests.js
 ### 3. Local Browser End-to-End Verification (`http://localhost:3000/`)
 Verified in headless Chromium against the local dev server in Round 3:
 - **Step 2 UI check:** Confirmed project-type selector (`Mobile app`), `17` risk-ranked questions (`8` `Blocker`, `6` `Important`, `3` `Nice to have`), 3-step empty guide, edit-loss confirmation behavior, and `375x812` mobile viewport (`0` overflowing elements), with `0` console/network errors.
-- **Step 3 & Step 4 UI check:** Confirmed **Try conflict example** populated original request + conflicting reply, rendered **Contradictions to resolve** cleanly (`Deadline` + `Count (photos)`), preserved resolved choices across both conflicts (`Use reply` on Deadline keeping `"move launch before 25 January."` + `Keep original` on photos keeping `"40 photos"`), triggered `"Brief copied"` toast on **Copy brief**, and rendered mobile `375x812` with `<details id="judge-guide">` collapsed by default (`open=false`) and `0` horizontal overflow, with `0` console/network errors.
+- **Step 3 fixes browser check (`http://localhost:3100/`):** Verified **Try conflict example (both boxes)** rendered `Contradictions to resolve` (`Count (photos)` + `Deadline`), highlighted both unresolved fields inside `Draft brief` (`Pages or scope` and `Deadline`), set `Content provided by` to `Client (photos)`, suppressed `Decision maker` / `Target users`, excluded `User login / admin access` from `Deliverables checklist`, asked when photos will be sent for `"next week"`, and merged style/Squarespace into one question. Resolving both contradictions via `Use reply` updated `Deadline` to `"Launch before 25 January"`, `Pages or scope` to `"About page; 60 photos"`, added `Image gallery (matching stated scope)`, triggered `"Brief copied"`, and passed `375x812` mobile viewport (`0` horizontal overflow across `72` elements, `#judge-guide` collapsed by default, `0` console/network errors).
 - **Accessibility color contrast check:** Calculated WCAG luminance ratios across light and dark themes for all new priority and source pill badges (`5.23:1`–`7.50:1`, above `4.5:1` AA threshold).
 
 ### 4. Baseline Round 2 Live Gemini Evaluation (`tests/run.js`, 10 SYNTHETIC dev cases)
@@ -129,7 +130,7 @@ Executed during Round 2 against deployed build `dc7bfbf` (with 12s timeout befor
 - **Responsibilities & ownership extraction** (`Content provided by`, `Responsibilities`) backed by verified quotes.
 - **Code-enforced verbatim quote verifier** rejecting hallucinated quotes or $>50\%$ unverified outputs (`no_quoted_items` protection preserved).
 - **Automatic rule-based fallback (`public/engine.js`) with explicit reason banners** (`not_configured`, `rate_limited` + wait time, `timeout`, `upstream_error`, `verification_failed`).
-- **One-click examples & no-login judge onboarding:** `No account or login required`, collapsible **Test it in 2 minutes**, **Restaurant app**, **Portfolio site**, **Try reply example**, **Try conflict example**, **Copy brief**, **Download .md**.
+- **One-click examples & no-login judge onboarding:** `No account or login required`, collapsible **Test it in 2 minutes**, **Restaurant app**, **Portfolio site**, **Try reply example**, **Try conflict example (both boxes)**, **Copy brief**, **Download .md**.
 - **Security & reliability safeguards:** `15`–`6000` char validation, HTTP `413` JSON payload limit, per-IP rate limiting (`10`/min when AI configured), gated `/health?probe=ai&key=...` using `crypto.timingSafeEqual`, edit-loss warnings, bfcache loading reset, `<noscript>` guidance, zero server storage/logging.
 
 ---
