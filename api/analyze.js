@@ -303,17 +303,22 @@ async function readJsonBody(req) {
     const chunks = [];
     let bytes = 0;
 
+    let tooLarge = false;
+
     req.on("data", chunk => {
+      if (tooLarge) return;
       bytes += chunk.length;
       if (bytes > MAX_BODY_BYTES) {
+        tooLarge = true;
+        req.resume();
         reject(new Error("BODY_TOO_LARGE"));
-        req.destroy();
         return;
       }
       chunks.push(chunk);
     });
 
     req.on("end", () => {
+      if (tooLarge) return;
       try {
         const raw = Buffer.concat(chunks).toString("utf8");
         if (!raw.trim()) {
@@ -326,7 +331,9 @@ async function readJsonBody(req) {
       }
     });
 
-    req.on("error", () => reject(new Error("READ_ERROR")));
+    req.on("error", () => {
+      if (!tooLarge) reject(new Error("READ_ERROR"));
+    });
   });
 }
 
@@ -525,15 +532,25 @@ async function handler(req, res) {
   try {
     body = await readJsonBody(req);
   } catch (err) {
-    const msg = err && err.message === "BODY_TOO_LARGE"
-      ? `Request payload is too large. Maximum request text is ${MAX_CHARS} characters.`
-      : "Invalid JSON request body.";
-    return sendJson(res, 400, { error: msg });
+    if (err && err.message === "BODY_TOO_LARGE") {
+      return sendJson(
+        res,
+        413,
+        { error: `Request payload is too large. Maximum request text is ${MAX_CHARS} characters.` },
+        { Connection: "close" }
+      );
+    }
+    return sendJson(res, 400, { error: "Invalid JSON request body." });
   }
 
   const validation = validateInput(body);
   if (!validation.ok) {
     return sendJson(res, validation.status, { error: validation.error });
+  }
+
+  const apiKey = process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim();
+  if (!apiKey) {
+    return sendJson(res, 200, { error: "ai_unavailable", reason: "not_configured" });
   }
 
   const ip = getClientIp(req);
@@ -542,14 +559,9 @@ async function handler(req, res) {
     return sendJson(
       res,
       429,
-      { error: "ai_unavailable" },
+      { error: "ai_unavailable", reason: "rate_limited", retryAfterSec: rate.retryAfterSec },
       { "Retry-After": String(rate.retryAfterSec) }
     );
-  }
-
-  const apiKey = process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim();
-  if (!apiKey) {
-    return sendJson(res, 200, { error: "ai_unavailable" });
   }
 
   const configuredPrimary = process.env.GEMINI_MODEL && process.env.GEMINI_MODEL.trim();
@@ -574,6 +586,8 @@ async function handler(req, res) {
 
   try {
     let parsed = null;
+    let sawTimeout = false;
+    let sawUpstream = false;
     const tried = new Set();
     let discoveredTried = false;
 
@@ -625,20 +639,36 @@ async function handler(req, res) {
           } catch {}
         }
 
+        if (err && (err.name === "AbortError" || err.name === "TimeoutError")) {
+          sawTimeout = true;
+        } else {
+          sawUpstream = true;
+        }
+
         if (err && (err.status === 401 || err.status === 403)) {
           throw err;
         }
       }
     }
 
+    if (!parsed) {
+      const reason = (controller.signal.aborted || (sawTimeout && !sawUpstream))
+        ? "timeout"
+        : "upstream_error";
+      return sendJson(res, 200, { error: "ai_unavailable", reason });
+    }
+
     const verified = verifyAnalysis(parsed, validation.text);
     if (!verified.ok) {
-      return sendJson(res, 200, { error: "ai_unavailable" });
+      return sendJson(res, 200, { error: "ai_unavailable", reason: "verification_failed" });
     }
 
     return sendJson(res, 200, verified.data);
-  } catch {
-    return sendJson(res, 200, { error: "ai_unavailable" });
+  } catch (err) {
+    const reason = (controller.signal.aborted || (err && (err.name === "AbortError" || err.name === "TimeoutError")))
+      ? "timeout"
+      : "upstream_error";
+    return sendJson(res, 200, { error: "ai_unavailable", reason });
   } finally {
     clearTimeout(timer);
   }

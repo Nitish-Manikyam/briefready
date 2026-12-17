@@ -553,7 +553,19 @@ async function main() {
 
         const noKeyRes = await request(server, "POST", "/api/analyze", { text: SAMPLES.s1 });
         assert.strictEqual(noKeyRes.status, 200);
-        assert.deepStrictEqual(noKeyRes.json, { error: "ai_unavailable" });
+        assert.deepStrictEqual(noKeyRes.json, { error: "ai_unavailable", reason: "not_configured" });
+
+        // Requests without GEMINI_API_KEY must not count toward per-IP rate limit
+        for (let i = 0; i < 12; i++) {
+          const r = await request(server, "POST", "/api/analyze", { text: SAMPLES.s1 }, { "x-forwarded-for": "203.0.113.55" });
+          assert.strictEqual(r.status, 200);
+          assert.strictEqual(r.json.reason, "not_configured");
+        }
+
+        // Over-64KB body must return clean HTTP 413 JSON rather than socket hang up
+        const bigBodyRes = await request(server, "POST", "/api/analyze", { text: "a".repeat(70000) });
+        assert.strictEqual(bigBodyRes.status, 413);
+        assert(bigBodyRes.json && typeof bigBodyRes.json.error === "string");
       } finally {
         if (prevKey !== undefined) process.env.GEMINI_API_KEY = prevKey;
       }
@@ -683,7 +695,7 @@ async function main() {
           { "x-forwarded-for": "203.0.113.10" }
         );
         assert.strictEqual(brokenRes.status, 200);
-        assert.deepStrictEqual(brokenRes.json, { error: "ai_unavailable" });
+        assert.deepStrictEqual(brokenRes.json, { error: "ai_unavailable", reason: "upstream_error" });
 
         global.fetch = async () => ({
           ok: true,
@@ -700,9 +712,39 @@ async function main() {
           { "x-forwarded-for": "203.0.113.10" }
         );
         assert.strictEqual(badAiJson.status, 200);
-        assert.deepStrictEqual(badAiJson.json, { error: "ai_unavailable" });
+        assert.deepStrictEqual(badAiJson.json, { error: "ai_unavailable", reason: "upstream_error" });
 
-        for (let i = 0; i < 7; i++) {
+        // Verification rejection returns reason: "verification_failed"
+        global.fetch = async () => ({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            candidates: [{
+              content: {
+                parts: [{
+                  text: JSON.stringify({
+                    confirmed: [{ text: "Invented", quote: "definitely not in original text" }],
+                    unclear: [],
+                    missing: [],
+                    deliverables: [],
+                    questions: []
+                  })
+                }]
+              }
+            }]
+          })
+        });
+        const verifyFailRes = await request(
+          server,
+          "POST",
+          "/api/analyze",
+          { text: sampleInput },
+          { "x-forwarded-for": "203.0.113.10" }
+        );
+        assert.strictEqual(verifyFailRes.status, 200);
+        assert.deepStrictEqual(verifyFailRes.json, { error: "ai_unavailable", reason: "verification_failed" });
+
+        for (let i = 0; i < 6; i++) {
           const r = await request(
             server,
             "POST",
@@ -720,7 +762,9 @@ async function main() {
           { "x-forwarded-for": "203.0.113.10" }
         );
         assert.strictEqual(limited.status, 429);
-        assert.deepStrictEqual(limited.json, { error: "ai_unavailable" });
+        assert.strictEqual(limited.json.error, "ai_unavailable");
+        assert.strictEqual(limited.json.reason, "rate_limited");
+        assert(Number.isFinite(limited.json.retryAfterSec) && limited.json.retryAfterSec >= 1);
 
         assert(!logged.join("\n").includes(secretPhrase), "Request text must never be logged");
       } finally {
@@ -817,6 +861,24 @@ async function main() {
         assert.strictEqual(firstAttemptAborted, true, "Expected slow first model attempt to abort via per-attempt timeout");
         assert.deepStrictEqual(attemptedModels, ["gemini-2.5-flash", "gemini-2.5-flash-lite"]);
         assert.strictEqual(res.json.confirmed.length, 2);
+
+        // When all model attempts time out across the total budget, reason must be "timeout"
+        process.env.GEMINI_TIMEOUT_MS = "140";
+        process.env.GEMINI_ATTEMPT_TIMEOUT_MS = "60";
+        global.fetch = (url, opts) => new Promise((resolve, reject) => {
+          const onAbort = () => reject(opts.signal.reason || new Error("Aborted"));
+          if (opts.signal.aborted) onAbort();
+          else opts.signal.addEventListener("abort", onAbort, { once: true });
+        });
+        const timeoutRes = await request(
+          server,
+          "POST",
+          "/api/analyze",
+          { text: sampleInput },
+          { "x-forwarded-for": "203.0.113.12" }
+        );
+        assert.strictEqual(timeoutRes.status, 200);
+        assert.deepStrictEqual(timeoutRes.json, { error: "ai_unavailable", reason: "timeout" });
       } finally {
         global.fetch = prevFetch;
         if (prevKey === undefined) delete process.env.GEMINI_API_KEY;

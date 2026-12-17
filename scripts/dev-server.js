@@ -73,7 +73,19 @@ function serveStatic(req, res, pathname) {
 
 function createAppServer() {
   return http.createServer((req, res) => {
-    const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+
+    let url;
+    try {
+      url = new URL(req.url || "/", "http://localhost");
+    } catch {
+      res.statusCode = 400;
+      res.setHeader("Content-Type", "text/plain; charset=utf-8");
+      res.end("Bad request");
+      return;
+    }
     const pathname = url.pathname;
 
     if (pathname === "/api/analyze") {
