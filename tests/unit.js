@@ -9,8 +9,10 @@ const {
   REPLY_SAMPLES,
   PROJECT_TYPES,
   PRIORITY_LEVELS,
+  isFirstPersonRequester,
   detectProjectType,
   applyProjectType,
+  reconcileWithDraftBrief,
   recheckWithReply,
   resolveContradiction,
   analyse,
@@ -1387,6 +1389,140 @@ async function main() {
       assert.strictEqual(bothReport.aiRows[0].score.falseConfirmationCount, 0);
       assert.strictEqual(bothReport.aiRows[1].mode, "fallback (not_configured)");
       assert.strictEqual(bothReport.aiSummary.verbatimConfirmed >= 3, true);
+    });
+
+    await test("Step 3 regression (Portfolio + conflict reply): fixes contradictions, clean facts, Vercel-account deliverables, photo timing, and smart questions in AI & rules", () => {
+      const orig = "I need a portfolio website for my photography work. It must have a gallery with at least 40 photos, a contact form that emails me, and an About page. I want it to look clean and professional, kind of like the sites on Squarespace. Launch before 15 January. I will send the photos next week.";
+      const reply = "Actually include 60 photos instead of 40 and move launch before 25 January. Fixed budget is Rs. 25,000, hosted on our Vercel account.";
+      assert.strictEqual(SAMPLES.s2, orig);
+      assert.strictEqual(REPLY_SAMPLES.conflict, reply);
+
+      // 1. Rules mode pre-resolution
+      const out = recheckWithReply(orig, reply);
+      assert.strictEqual(out.contradictions.length, 2);
+      const photoC = out.contradictions.find(c => /photo/i.test(c.topic));
+      const dateC = out.contradictions.find(c => c.topic === "Deadline");
+      assert(photoC && orig.includes(photoC.originalQuote) && reply.includes(photoC.replyQuote));
+      assert(dateC && orig.includes(dateC.originalQuote) && reply.includes(dateC.replyQuote));
+
+      const preBrief = Object.fromEntries(buildDraftBrief(out.confirmed, out.contradictions).map(f => [f.label, f]));
+      assert.strictEqual(preBrief["Pages or scope"].hasConflict, true, "Conflicting photo count must trigger brief conflict marker");
+      assert(preBrief["Pages or scope"].value.includes("40") && preBrief["Pages or scope"].value.includes("60"), "Pages or scope conflict must show both 40 and 60");
+      assert.strictEqual(preBrief["Deadline"].hasConflict, true, "Conflicting deadline must trigger brief conflict marker");
+      assert(preBrief["Deadline"].value.includes("15 January") && preBrief["Deadline"].value.includes("25 January"), "Deadline conflict must show both dates");
+      assert.strictEqual(preBrief["Content provided by"].value, "Client (photos)", "Must set Content provided by to Client (photos)");
+      assert(out.unclear.some(u => u.quote === "next week" && /timing/i.test(u.why)), "Must keep 'next week' in Unclear timing");
+
+      // Fix 3: Vercel account must NEVER produce User login / admin access; every checklist item traces to Confirmed
+      const preDeliv = buildDeliverables(out.confirmed, out.unclear, out.missing, []);
+      assert(!preDeliv.confirmedChecklist.some(d => /login|admin/i.test(d.text)), "Vercel account must not trigger User login / admin access");
+      assert(!preDeliv.suggested.some(s => /login|admin/i.test(s)), "Suggested list must not invent login/admin from Vercel account");
+      assert(preDeliv.confirmedChecklist.every(d => d.sourceQuote && (orig.includes(d.sourceQuote) || reply.includes(d.sourceQuote))));
+
+      // Fix 5(a): Every "To be confirmed" brief field must appear under Missing with a question
+      const tbcLabels = Object.values(preBrief).filter(f => f.value === "To be confirmed").map(f => f.label);
+      assert(tbcLabels.includes("Definition of done") && tbcLabels.includes("Revisions"));
+      assert(out.missing.some(m => /definition of done/i.test(m.topic)));
+      assert(out.missing.some(m => /revision/i.test(m.topic)));
+
+      // Fix 5(b): "next week" question must ask when photos will be sent, NOT launch deadline
+      const nextWeekQ = out.questions.find(q => /next week/i.test(q));
+      assert(nextWeekQ && /photos/i.test(nextWeekQ) && /sent/i.test(nextWeekQ), `Expected photo-send timing question, got: ${nextWeekQ}`);
+      assert(!/project deadline|launch deadline/i.test(nextWeekQ));
+
+      // Fix 5(c): Near-duplicate style words merge into ONE question
+      const styleQs = out.questions.filter(q => /clean|professional|squarespace/i.test(q));
+      assert.strictEqual(styleQs.length, 1, "Style-word and visual reference questions must merge into one");
+
+      // Fix 5(d): First-person ("I", "my") requests never ask final approval or how many people will use it
+      assert.strictEqual(isFirstPersonRequester(orig), true);
+      assert.strictEqual(isFirstPersonRequester(SAMPLES.s1), false);
+      assert(!out.missing.some(m => /decision maker|target users/i.test(m.topic)));
+      assert(!out.questions.some(q => /final approval|how many people/i.test(q)));
+
+      // 2. Rules mode post-resolution & Fix 2 clean facts
+      let resolved = resolveContradiction(out, photoC.id, "reply", orig);
+      resolved = resolveContradiction(resolved, dateC.id, "reply", orig);
+      const postBrief = Object.fromEntries(buildDraftBrief(resolved.confirmed, resolved.contradictions).map(f => [f.label, f]));
+      assert.strictEqual(postBrief["Deadline"].hasConflict, false);
+      assert.strictEqual(postBrief["Deadline"].value, "Launch before 25 January", "Deadline must be clean fact, not 'move launch...'");
+      assert.strictEqual(postBrief["Pages or scope"].hasConflict, false);
+      assert(postBrief["Pages or scope"].value.includes("60 photos") && postBrief["Pages or scope"].value.includes("About page"));
+      assert(!/Actually include|instead of 40/i.test(postBrief["Pages or scope"].value), "Must strip instruction fragments from Pages or scope");
+      assert.strictEqual(postBrief["Budget"].value, "Fixed budget Rs. 25,000");
+      assert.strictEqual(postBrief["Platform or hosting"].value, "Hosted on our Vercel account");
+      const postDeliv = buildDeliverables(resolved.confirmed, resolved.unclear, resolved.missing, []);
+      assert(!postDeliv.confirmedChecklist.some(d => /login|admin/i.test(d.text)));
+      assert(postDeliv.confirmedChecklist.some(d => /gallery/i.test(d.text) && d.sourceQuote === "Actually include 60 photos instead of 40"));
+
+      // 3. Conservative update phrasings ("instead of" with unit, "from X to Y", "now") + non-conflict sanity check
+      const phrasingsReply = "Change photos from 40 to 60 photos instead of 40 photos. Now launch on 25 January instead of 15 January. Budget is Rs. 30,000.";
+      const phOut = recheckWithReply("Need a gallery with 40 photos by 15 January for Rs. 20,000.", phrasingsReply);
+      assert.strictEqual(phOut.contradictions.length, 3, "Should catch repeated-unit 'instead of' and 'from X to Y' conflicts across photos, deadline, and budget");
+      const nonConflict = recheckWithReply(orig, "Also include a dark mode option and fast loading.");
+      assert.strictEqual(nonConflict.contradictions.length, 0, "Non-conflicting elaboration must never trigger false contradictions");
+
+      // 4. AI verifier + reconcileWithDraftBrief parity check (Fixes 1-5 in AI path without touching quote verifier)
+      const aiVerifyRes = verifyAnalysis(
+        {
+          projectType: "website_portfolio",
+          confirmed: [
+            { text: "Portfolio website for photography work", quote: "portfolio website for my photography work", source: "original" },
+            { text: "Contact form emailing client", quote: "contact form that emails me", source: "original" },
+            { text: "About page", quote: "About page", source: "original" },
+            { text: "Client (photos)", quote: "I will send the photos", source: "original" },
+            { text: "Fixed budget Rs. 25,000", quote: "Fixed budget is Rs. 25,000", source: "reply" },
+            { text: "Hosted on our Vercel account", quote: "hosted on our Vercel account", source: "reply" },
+            { text: "Gallery with 40 photos", quote: "gallery with at least 40 photos", source: "original" },
+            { text: "60 photos", quote: "Actually include 60 photos instead of 40", source: "reply" }
+          ],
+          contradictions: [
+            {
+              topic: "Count (photos)",
+              originalText: "Gallery with 40 photos",
+              originalQuote: "gallery with at least 40 photos",
+              replyText: "60 photos",
+              replyQuote: "Actually include 60 photos instead of 40"
+            },
+            {
+              topic: "Deadline",
+              originalText: "Launch before 15 January",
+              originalQuote: "Launch before 15 January",
+              replyText: "Launch before 25 January",
+              replyQuote: "move launch before 25 January"
+            }
+          ],
+          unclear: [
+            { quote: "clean", why: "Subjective style", question: "What does \"clean\" look like to you?", source: "original", priority: "Important" },
+            { quote: "professional", why: "Subjective style", question: "What does \"professional\" look like to you?", source: "original", priority: "Important" },
+            { quote: "next week", why: "Unclear asset timing", question: "By what date will you send the photos instead of next week?", source: "original", priority: "Important" }
+          ],
+          missing: [
+            { topic: "Decision maker", question: "Who gives the final approval?", priority: "Important" },
+            { topic: "Target users", question: "Who will use this, and roughly how many people will use it?", priority: "Important" },
+            { topic: "SEO", question: "Need SEO?", priority: "Nice to have" }
+          ],
+          deliverables: ["Website / landing page build"],
+          prioritizedQuestions: [
+            { question: "Who gives the final approval?", priority: "Important" },
+            { question: "Who will use this, and roughly how many people will use it?", priority: "Important" },
+            { question: "What does \"clean\" look like to you?", priority: "Important" },
+            { question: "What does \"professional\" look like to you?", priority: "Important" },
+            { question: "By what date will you send the photos instead of next week?", priority: "Important" }
+          ],
+          questions: []
+        },
+        orig,
+        reply
+      );
+      assert.strictEqual(aiVerifyRes.ok, true);
+      assert(!aiVerifyRes.data.missing.some(m => /decision maker|target users/i.test(m.topic)), "AI verifier must filter first-person approval/crowd missing topics");
+      assert(!aiVerifyRes.data.questions.some(q => /final approval|how many people/i.test(q)), "AI verifier must filter first-person approval/crowd questions");
+      assert.strictEqual(aiVerifyRes.data.questions.filter(q => /look like to you/i.test(q)).length, 1, "AI verifier must dedupe near-duplicate style questions");
+
+      const aiSynced = reconcileWithDraftBrief(aiVerifyRes.data, orig);
+      assert(aiSynced.missing.some(m => /revisions/i.test(m.topic)), "AI sync must ensure missing To be confirmed Revisions appears in Missing");
+      assert(aiSynced.missing.some(m => /definition of done/i.test(m.topic)), "AI sync must ensure missing Definition of done appears in Missing");
     });
   } finally {
     await new Promise(resolve => server.close(resolve));
