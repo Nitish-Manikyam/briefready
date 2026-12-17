@@ -30,8 +30,11 @@ main{max-width:1180px;margin:0 auto;padding:16px 20px 60px;display:grid;grid-tem
 .in{position:sticky;top:16px}
 @media(max-width:900px){.in{position:static}}
 label{font-weight:600;display:block;margin-bottom:8px}
-textarea{width:100%;min-height:240px;resize:vertical;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+textarea{width:100%;min-height:175px;resize:vertical;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+textarea.reply-in{min-height:96px}
 textarea.invalid{border-color:var(--mi)}
+.reply-box{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.reply-hint{margin:0 0 8px;font-size:.8125rem;color:var(--mute);line-height:1.4}
 .meta-row{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-top:6px;min-height:20px;font-size:.8125rem}
 .err{color:var(--mi);font-weight:600;flex:1}
 .cnt{color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums;margin-left:auto}
@@ -69,11 +72,16 @@ section.s{background:var(--card);border:1px solid var(--line);border-left-width:
 section.s h2{font:700 1.3125rem/1.2 Newsreader,Georgia,serif;margin:0 0 4px}
 section.s>p{margin:0 0 10px;color:var(--mute);font-size:.875rem}
 .empty-sec{margin:4px 0 6px;font-size:.875rem;color:var(--mute);font-style:italic}
-.k-b{border-left-color:var(--acc)}.k-c{border-left-color:var(--ok)}.k-u{border-left-color:var(--un)}.k-m{border-left-color:var(--mi)}.k-o,.k-d,.k-q{border-left-color:var(--ink)}.k-sug{border-left-color:var(--mute)}
+.k-b{border-left-color:var(--acc)}.k-conflict{border-left-color:var(--mi)}.k-c{border-left-color:var(--ok)}.k-u{border-left-color:var(--un)}.k-m{border-left-color:var(--mi)}.k-o,.k-d,.k-q{border-left-color:var(--ink)}.k-sug{border-left-color:var(--mute)}
 .prio{display:inline-block;font-size:.75rem;font-weight:600;padding:2px 8px;border-radius:999px;margin-right:6px;vertical-align:baseline}
 .prio-blocker{background:var(--mib);color:var(--mi)}
 .prio-important{background:var(--unb);color:var(--un)}
 .prio-nice{background:var(--bg);color:var(--mute);border:1px solid var(--line)}
+.src-pill{display:inline-block;font-size:.75rem;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--okb);color:var(--ok);margin-right:6px;font-style:normal}
+.conflict-box{margin-top:6px;display:grid;gap:6px}
+.conflict-side{padding:7px 10px;border-radius:6px;border:1px solid var(--line);background:var(--bg);font-size:.875rem}
+.conflict-label{font-weight:600;margin-right:4px}
+.orig-subhead{font:600 .9375rem/1.3 "Public Sans",system-ui,sans-serif;margin:14px 0 6px;color:var(--ink)}
 .tbc{color:var(--mute);font-style:italic}
 .bf-val{display:block;font-size:.9375rem;margin-top:2px;color:var(--ink);font-style:normal}
 .bf-val.tbc{color:var(--mute);font-style:italic}
@@ -106,7 +114,7 @@ mark.pulse{box-shadow:0 0 0 2px var(--ink)}
 <body>
 <header>
 <h1>BriefReady</h1>
-<p>Paste a vague project request. Get a draft brief that separates what is settled from what is unclear, with the questions to ask the client.</p>
+<p>Paste a vague project request. Get a draft brief that separates what is settled from what is unclear, with the questions to ask the client. <strong>No account or login required.</strong></p>
 </header>
 <main>
 <div class="panel in">
@@ -118,22 +126,32 @@ mark.pulse{box-shadow:0 0 0 2px var(--ink)}
 </div>
 <div class="row"><button class="go" id="go" type="button">Draft the brief</button><button id="clr" type="button">Clear</button></div>
 <div class="row"><small>Try an example:</small><button id="s1" type="button">Restaurant app</button><button id="s2" type="button">Portfolio site</button></div>
+<div class="reply-box">
+<label for="reply">Client’s reply (optional)</label>
+<p class="reply-hint">Paste the client’s answers to our questions to move answered items into Confirmed and flag contradictions.</p>
+<textarea id="reply" class="reply-in" placeholder="Paste the client’s reply to your questions…" aria-describedby="reply-err reply-cnt"></textarea>
+<div class="meta-row">
+<span class="err" id="reply-err" role="alert" aria-live="polite"></span>
+<span class="cnt" id="reply-cnt">0 / 6000</span>
+</div>
+<div class="row"><button class="go" id="recheck" type="button">Re-check with reply</button><button id="reply-sample" type="button">Try reply example</button></div>
+</div>
 <div id="loading-note" class="loading-note" role="status" aria-live="polite" hidden><span class="spinner" aria-hidden="true"></span><span>Analysis in progress — reviewing the request with AI (automatic fallback ready if needed)…</span></div>
-<p class="privacy">No login required. Requests are sent to the Gemini API to draft the brief (with verified verbatim quotes and a local rule-based fallback) and are not stored by BriefReady.</p>
+<p class="privacy">No account or login required. Requests are sent to the Gemini API to draft the brief (with verified verbatim quotes and a local rule-based fallback) and are not stored by BriefReady.</p>
 <noscript><div class="noscript-note">JavaScript is turned off in your browser. Enable JavaScript to draft briefs, edit sections, and export Markdown.</div></noscript>
 </div>
-<div id="out" aria-live="polite"><div class="panel empty"><h2>Ready in 3 quick steps</h2><p style="margin:0">Turn a messy message into a verified, editable brief.</p><ol><li><strong>Paste a request</strong> on the left or click <em>Restaurant app</em> / <em>Portfolio site</em>.</li><li><strong>Review verified facts</strong> &mdash; confirmed quotes, unclear phrasing, missing decisions sorted by <em>Blocker</em> / <em>Important</em> / <em>Nice to have</em>, and a <em>Draft brief</em> where unconfirmed fields read <em>To be confirmed</em>.</li><li><strong>Edit &amp; export</strong> any line inline, adjust the detected project type, then copy or download Markdown.</li></ol></div></div>
+<div id="out" aria-live="polite"><div class="panel empty"><h2>Ready in 3 quick steps</h2><p style="margin:0">Turn a messy message into a verified, editable brief.</p><ol><li><strong>Paste a request</strong> on the left or click <em>Restaurant app</em> / <em>Portfolio site</em>.</li><li><strong>Review verified facts</strong> &mdash; confirmed quotes, unclear phrasing, missing decisions sorted by <em>Blocker</em> / <em>Important</em> / <em>Nice to have</em>, and a <em>Draft brief</em> where unconfirmed fields read <em>To be confirmed</em>.</li><li><strong>Edit &amp; export</strong> any line inline, adjust the detected project type, or paste a client reply to re-check and export Markdown.</li></ol></div></div>
 </main>
 <div class="toast" id="toast" role="status"></div>
-<script src="./engine.js?v=8"></script>
+<script src="./engine.js?v=9"></script>
 <script>
 const MIN_CHARS=15,MAX_CHARS=6000,API_TIMEOUT_MS=19500;
-const EMPTY_GUIDE_HTML='<div class="panel empty"><h2>Ready in 3 quick steps</h2><p style="margin:0">Turn a messy message into a verified, editable brief.</p><ol><li><strong>Paste a request</strong> on the left or click <em>Restaurant app</em> / <em>Portfolio site</em>.</li><li><strong>Review verified facts</strong> &mdash; confirmed quotes, unclear phrasing, missing decisions sorted by <em>Blocker</em> / <em>Important</em> / <em>Nice to have</em>, and a <em>Draft brief</em> where unconfirmed fields read <em>To be confirmed</em>.</li><li><strong>Edit &amp; export</strong> any line inline, adjust the detected project type, then copy or download Markdown.</li></ol></div>';
+const EMPTY_GUIDE_HTML='<div class="panel empty"><h2>Ready in 3 quick steps</h2><p style="margin:0">Turn a messy message into a verified, editable brief.</p><ol><li><strong>Paste a request</strong> on the left or click <em>Restaurant app</em> / <em>Portfolio site</em>.</li><li><strong>Review verified facts</strong> &mdash; confirmed quotes, unclear phrasing, missing decisions sorted by <em>Blocker</em> / <em>Important</em> / <em>Nice to have</em>, and a <em>Draft brief</em> where unconfirmed fields read <em>To be confirmed</em>.</li><li><strong>Edit &amp; export</strong> any line inline, adjust the detected project type, or paste a client reply to re-check and export Markdown.</li></ol></div>';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s||"").replace(/[&<>'"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const E=(t,c="",f="t",label="Editable text")=>`<span class="${c}" contenteditable="true" role="textbox" aria-label="${esc(label)}" data-f="${f}">${esc(t||"")}</span>`;
 
-let isDrafting=false,requestSeq=0,activeController=null,toastTimer=null,hasUserEdits=false,currentResult=null,currentInputText="",currentFallbackMeta={};
+let isDrafting=false,requestSeq=0,activeController=null,toastTimer=null,hasUserEdits=false,currentResult=null,currentInputText="",currentReplyText="",currentFallbackMeta={};
 
 function confirmDiscardEdits(){
   if(!hasUserEdits)return true;
@@ -150,6 +168,13 @@ reqEl.classList.toggle("invalid",Boolean(msg));
 reqEl.setAttribute("aria-invalid",msg?"true":"false");
 }
 
+function setReplyError(msg){
+const errEl=$("#reply-err"),repEl=$("#reply");
+errEl.textContent=msg||"";
+repEl.classList.toggle("invalid",Boolean(msg));
+repEl.setAttribute("aria-invalid",msg?"true":"false");
+}
+
 function updateCounter(){
 const raw=$("#req").value,len=raw.length,trimmedLen=raw.trim().length,cntEl=$("#cnt");
 cntEl.textContent=`${len} / ${MAX_CHARS}`;
@@ -160,19 +185,35 @@ setError(`Request is too long (${len} / ${MAX_CHARS} characters). Please shorten
 }else if($("#err").textContent){
 if(trimmedLen>=MIN_CHARS||len===0)setError("");
 }
-return {raw,trimmed:raw.trim(),len,trimmedLen,over};
+
+const rRaw=$("#reply").value,rLen=rRaw.length,rTrimmedLen=rRaw.trim().length,rCntEl=$("#reply-cnt");
+rCntEl.textContent=`${rLen} / ${MAX_CHARS}`;
+const rOver=rLen>MAX_CHARS||rTrimmedLen>MAX_CHARS;
+rCntEl.classList.toggle("over",rOver);
+if(rOver){
+setReplyError(`Client reply is too long (${rLen} / ${MAX_CHARS} characters). Please shorten it to ${MAX_CHARS} characters or fewer.`);
+}else if($("#reply-err").textContent){
+if(rTrimmedLen>0||rLen===0)setReplyError("");
+}
+return {raw,trimmed:raw.trim(),len,trimmedLen,over,replyRaw:rRaw,replyTrimmed:rRaw.trim(),replyOver:rOver};
 }
 
-function setLoading(busy){
+function setLoading(busy,mode="request"){
 isDrafting=busy;
-const goBtn=$("#go");
+const goBtn=$("#go"),recheckBtn=$("#recheck");
 const loadingNote=$("#loading-note");
 goBtn.disabled=busy;
-goBtn.setAttribute("aria-busy",busy?"true":"false");
-goBtn.textContent=busy?"Analyzing request…":"Draft the brief";
+goBtn.setAttribute("aria-busy",busy&&mode!=="reply"?"true":"false");
+goBtn.textContent=busy&&mode!=="reply"?"Analyzing request…":"Draft the brief";
+if(recheckBtn){
+  recheckBtn.disabled=busy;
+  recheckBtn.setAttribute("aria-busy",busy&&mode==="reply"?"true":"false");
+  recheckBtn.textContent=busy&&mode==="reply"?"Re-checking reply…":"Re-check with reply";
+}
 if(loadingNote)loadingNote.hidden=!busy;
 $("#s1").disabled=busy;
 $("#s2").disabled=busy;
+if($("#reply-sample"))$("#reply-sample").disabled=busy;
 }
 
 function isWordChar(ch){return Boolean(ch&&WORD_CHAR_RE.test(ch));}
@@ -269,9 +310,10 @@ function fallbackReasonMessage(meta){
   return "";
 }
 
-function render(st,text,meta={}){
+function render(st,text,meta={},replyText=""){
 currentResult=st;
 currentInputText=text;
+currentReplyText=replyText||"";
 currentFallbackMeta=meta||{};
 hasUserEdits=false;
 
@@ -280,10 +322,14 @@ const confirmed=Array.isArray(st.confirmed)?st.confirmed:[];
 const unclear=Array.isArray(st.unclear)?st.unclear:[];
 const missing=Array.isArray(st.missing)?st.missing:[];
 const deliverables=Array.isArray(st.deliverables)?st.deliverables:[];
+const contradictions=Array.isArray(st.contradictions)?st.contradictions:[];
+const unresolvedConflicts=contradictions.filter(c=>c&&c.resolution!=="resolved_original"&&c.resolution!=="resolved_reply");
 const prioritizedQ=Array.isArray(st.prioritizedQuestions)&&st.prioritizedQuestions.length
   ? st.prioritizedQuestions
   : (Array.isArray(st.questions)?st.questions:[]).map(q=>({question:q,priority:"Important"}));
 const isAi=st.mode==="ai";
+const hasReply=Boolean(st.hasReply&&currentReplyText);
+const replyPromotedCount=confirmed.filter(x=>x&&x.source==="reply").length;
 const pType=st.projectType||detectProjectType(text);
 const detType=st.detectedType||pType;
 const typeOptions=(typeof PROJECT_TYPES!=="undefined"?PROJECT_TYPES:[]).map(pt=>`<option value="${esc(pt.id)}"${pt.id===pType?" selected":""}>${esc(pt.label)}</option>`).join("");
@@ -292,16 +338,27 @@ const typeHint=pType===detType?"Detected automatically":`Changed from ${getProje
 const C=rows(confirmed,x=>{
 const txt=x&&x.text?x.text:(x&&x.quote?x.quote:"");
 const q=x&&x.quote?x.quote:"";
-const quoteSub=(q&&q!==txt)?`<span class="q quote-ref" role="button" tabindex="0" title="Click or press Enter to highlight in original request" aria-label="Highlight quote in original request: ${esc(q)}">“${esc(q)}”</span>`:"";
-return `<li data-quote="${esc(q)}"><div class="b">${E(txt,"","t","Edit confirmed requirement")}${quoteSub}</div><button class="x" type="button" aria-label="Remove confirmed requirement">×</button></li>`;
+const src=x&&x.source==="reply"?"reply":"original";
+const srcPill=src==="reply"?'<span class="src-pill">From reply</span>':"";
+const quoteSub=(q&&(q!==txt||src==="reply"))?`<span class="q quote-ref" role="button" tabindex="0" title="Click or press Enter to highlight in ${src==="reply"?"client reply":"original request"}" aria-label="Highlight quote in ${src==="reply"?"client reply":"original request"}: ${esc(q)}">${src==="reply"?"Reply quote: ":""}“${esc(q)}”</span>`:"";
+return `<li data-quote="${esc(q)}" data-source="${src}"><div class="b">${srcPill}${E(txt,"","t","Edit confirmed requirement")}${quoteSub}</div><button class="x" type="button" aria-label="Remove confirmed requirement">×</button></li>`;
 });
-const U=rows(unclear,x=>`<li data-quote="${esc(x&&x.quote)}"><div class="b">${E(x&&x.quote,"q","t","Edit unclear quote")}<span class="w quote-ref" role="button" tabindex="0" title="Click or press Enter to highlight in original request" aria-label="Highlight unclear quote in original request (${esc(x&&x.why)})">${esc(x&&x.why)}</span></div><button class="x" type="button" aria-label="Remove unclear item">×</button></li>`);
+const U=rows(unclear,x=>{
+  const src=x&&x.source==="reply"?"reply":"original";
+  const srcPill=src==="reply"?'<span class="src-pill">From reply</span>':"";
+  return `<li data-quote="${esc(x&&x.quote)}" data-source="${src}"><div class="b">${srcPill}${E(x&&x.quote,"q","t","Edit unclear quote")}<span class="w quote-ref" role="button" tabindex="0" title="Click or press Enter to highlight in ${src==="reply"?"client reply":"original request"}" aria-label="Highlight unclear quote in ${src==="reply"?"client reply":"original request"} (${esc(x&&x.why)})">${esc(x&&x.why)}</span></div><button class="x" type="button" aria-label="Remove unclear item">×</button></li>`;
+});
 const M=rows(missing,x=>{
   const prio=normalizePriority(x&&x.priority,"Important");
   return `<li><div class="b"><span class="prio ${priorityClass(prio)}">${esc(prio)}</span><strong contenteditable="true" role="textbox" aria-label="Edit missing decision topic" data-f="t">${esc(x&&x.topic)}</strong><span class="q" contenteditable="true" role="textbox" aria-label="Edit missing decision question for ${esc(x&&x.topic)}" data-f="a">${esc(x&&x.question)}</span></div><button class="x" type="button" aria-label="Remove missing decision">×</button></li>`;
 });
 const deliv=buildDeliverables(confirmed,unclear,missing,deliverables);
-const D=rows(deliv.confirmedChecklist,x=>`<li data-quote="${esc(x.sourceQuote||"")}"><input type="checkbox" aria-label="Mark ${esc(x.text)} done"><div class="b">${E(x.text,"","t","Edit confirmed deliverable")}<span class="q quote-ref" role="button" tabindex="0" title="Click or press Enter to highlight in original request" aria-label="Highlight source quote for ${esc(x.text)}">Confirmed from: “${esc(x.sourceQuote)}”</span></div><button class="x" type="button" aria-label="Remove deliverable">×</button></li>`)
+const quoteSourceMap=new Map(confirmed.map(x=>[x&&x.quote,x&&x.source==="reply"?"reply":"original"]));
+const D=rows(deliv.confirmedChecklist,x=>{
+  const src=quoteSourceMap.get(x.sourceQuote)||"original";
+  const lbl=src==="reply"?"Confirmed from reply:":"Confirmed from:";
+  return `<li data-quote="${esc(x.sourceQuote||"")}" data-source="${src}"><input type="checkbox" aria-label="Mark ${esc(x.text)} done"><div class="b">${E(x.text,"","t","Edit confirmed deliverable")}<span class="q quote-ref" role="button" tabindex="0" title="Click or press Enter to highlight" aria-label="Highlight source quote for ${esc(x.text)}">${lbl} “${esc(x.sourceQuote)}”</span></div><button class="x" type="button" aria-label="Remove deliverable">×</button></li>`;
+})
 +rows(deliv.tbcChecklist,x=>`<li><input type="checkbox" aria-label="Mark ${esc(x.text)} done"><div class="b">${E(x.text,"tbc","t","Edit unresolved deliverable")}</div><button class="x" type="button" aria-label="Remove deliverable">×</button></li>`);
 const SUG=rows(deliv.suggested,x=>`<li><div class="b"><span>${esc(x)}</span></div><button class="x" type="button" aria-label="Dismiss suggested deliverable">×</button></li>`);
 const Q=rows(prioritizedQ,x=>{
@@ -310,24 +367,34 @@ const Q=rows(prioritizedQ,x=>{
   return `<li data-priority="${esc(prio)}"><div class="b"><span class="prio ${priorityClass(prio)}" data-f="p">${esc(prio)}</span>${E(qTxt,"","t","Edit client question")}</div><button class="x" type="button" aria-label="Remove client question">×</button></li>`;
 });
 
+const CONFLICTS=rows(unresolvedConflicts,c=>`<li data-cid="${esc(c.id)}"><div class="b"><span class="prio prio-blocker">${esc(c.topic)}</span><strong>${esc(c.question||"Client reply contradicts the original request.")}</strong><div class="conflict-box"><div class="conflict-side"><span class="conflict-label">Original:</span> “${esc(c.originalQuote)}”</div><div class="conflict-side"><span class="conflict-label">Client reply:</span> “${esc(c.replyQuote)}”</div></div><div class="row" style="margin-top:8px"><button type="button" data-resolve="original" data-cid="${esc(c.id)}">Keep original</button><button type="button" class="go" data-resolve="reply" data-cid="${esc(c.id)}">Use reply</button></div></div></li>`);
+const conflictSec=unresolvedConflicts.length?`<section class="s k-conflict" data-k="conflict"><h2>Contradictions to resolve (${unresolvedConflicts.length})</h2><p>The client’s reply conflicts with the original request. Choose which statement stands — nothing merges automatically.</p><ul>${CONFLICTS}</ul></section>`:"";
+
 const briefFields=buildDraftBrief(confirmed);
 const B=rows(briefFields,f=>`<li data-field="${esc(f.key)}"><div class="b"><strong data-f="t">${esc(f.label)}</strong><span class="bf-val${f.isConfirmed?"":" tbc"}" contenteditable="true" role="textbox" aria-label="Edit ${esc(f.label)}" data-f="v">${esc(f.value)}</span></div></li>`);
 
-const origHtml=buildHighlightedOriginal(text,confirmed,unclear);
+const origConfirmed=confirmed.filter(x=>!x||x.source!=="reply");
+const origUnclear=unclear.filter(x=>!x||x.source!=="reply");
+const origHtml=buildHighlightedOriginal(text,origConfirmed,origUnclear);
+const replyHtml=hasReply?buildHighlightedOriginal(currentReplyText,confirmed.filter(x=>x&&x.source==="reply"),unclear.filter(x=>x&&x.source==="reply")):"";
+const replyPreviewHtml=hasReply?`<h3 class="orig-subhead">Client’s reply</h3><blockquote class="orig reply-orig" style="margin:0">${replyHtml}</blockquote>`:"";
+
 const badgeHtml=isAi
 ?'<span class="badge badge-ai" role="status" aria-label="Draft mode: AI draft">AI draft</span>'
 :'<span class="badge badge-rules" role="status" aria-label="Draft mode: Rule-based draft (AI unavailable)">Rule-based draft (AI unavailable)</span>';
 const reasonText=isAi?"":fallbackReasonMessage(currentFallbackMeta);
 const reasonHtml=reasonText?`<p class="mode-note" role="status">${esc(reasonText)}</p>`:"";
+const replyCountSuffix=replyPromotedCount>0?` (${replyPromotedCount} from reply)`:"";
 
 $("#out").innerHTML=`<div class="mode-wrap">${badgeHtml}</div>${reasonHtml}`
 +`<div class="ptype-bar"><label for="ptype-select">Project type</label><select id="ptype-select" aria-label="Project type">${typeOptions}</select><span id="ptype-hint" class="ptype-hint">${esc(typeHint)}</span></div>`
-+`<div class="bar"><span id="counts">${confirmed.length} confirmed · ${unclear.length} unclear · ${missing.length} missing</span><div class="row" style="margin:0"><button id="cp" class="go" type="button">Copy brief</button><button id="dl" type="button">Download .md</button></div></div>`
++`<div class="bar"><span id="counts">${confirmed.length} confirmed${replyCountSuffix} · ${unclear.length} unclear · ${missing.length} missing</span><div class="row" style="margin:0"><button id="cp" class="go" type="button">Copy brief</button><button id="dl" type="button">Download .md</button></div></div>`
++conflictSec
 +`<section class="s k-b" data-k="b"><h2>Draft brief</h2><p>Built from confirmed details only. Unresolved fields stay marked To be confirmed.</p><ul>${B}</ul></section>`
 +sec("c","Confirmed requirements","The client stated these clearly. Edit anything that is wrong.","ul",C)
 +sec("u","Unclear wording","Quoted from the request. Each needs an answer before work starts.","ul",U)
 +sec("m","Decisions still missing","Checked against the selected project type.","ul",M)
-+`<section class="s k-o" data-k="o"><h2>Original request</h2><p style="margin-bottom:10px">Quoted exactly as received.</p><blockquote class="orig" style="margin:0">${origHtml}</blockquote><div class="leg"><span><mark class="c">Confirmed</mark></span><span><mark class="u">Unclear</mark></span></div></section>`
++`<section class="s k-o" data-k="o"><h2>${hasReply?"Original request &amp; client’s reply":"Original request"}</h2><p style="margin-bottom:10px">Quoted exactly as received.</p><blockquote class="orig" style="margin:0">${origHtml}</blockquote>${replyPreviewHtml}<div class="leg"><span><mark class="c">Confirmed</mark></span><span><mark class="u">Unclear</mark></span></div></section>`
 +sec("d","Deliverables checklist","Built from confirmed items only. Unresolved areas read To be confirmed.","ul",D)
 +(deliv.suggested.length?`<section class="s k-sug" data-k="sug"><h2>Suggested, not confirmed by the client</h2><p>Inferred from unclear wording, AI suggestions, or standard practices. Never exported in the confirmed brief.</p><ul>${SUG}</ul></section>`:"")
 +sec("q","Questions to ask the client","Sorted by priority (Blocker, Important, Nice to have) from unclear wording and missing decisions.","ol",Q);
@@ -386,11 +453,22 @@ return `- **${lbl}:** ${val||"To be confirmed"}`;
 });
 const sel=$("#ptype-select");
 const typeLine=sel&&sel.selectedOptions&&sel.selectedOptions[0]?`\n**Project type:** ${sel.selectedOptions[0].textContent}\n`:"";
-let m=`# Project brief\n${typeLine}\n## Draft brief\n`+briefLines;
-m+="\n\n## Confirmed requirements\n"+g("c",l=>{const s=t(l);return s?"- "+s:"";});
+let m=`# Project brief\n${typeLine}`;
+const conflictItems=[...document.querySelectorAll('section[data-k="conflict"] li')];
+if(conflictItems.length){
+  m+="\n## Unresolved contradictions\n"+conflictItems.map(l=>{
+    const topicEl=l.querySelector(".prio");
+    const sides=[...l.querySelectorAll(".conflict-side")].map(s=>s.innerText.trim()).join(" vs. ");
+    return `- **${topicEl?topicEl.innerText:"Conflict"}:** ${sides}`;
+  }).join("\n")+"\n";
+}
+m+="\n## Draft brief\n"+briefLines;
+m+="\n\n## Confirmed requirements\n"+g("c",l=>{const s=t(l);const tag=l.dataset.source==="reply"?" *(from reply)*":"";return s?`- ${s}${tag}`:"";});
 m+="\n\n## Unclear wording\n"+g("u",l=>{const s=t(l),w=l.querySelector(".w");return s?`- “${s}” (${w?w.innerText:"Unclear"})`:"";});
 m+="\n\n## Decisions still missing\n"+g("m",l=>{const topic=t(l),ansEl=l.querySelector('[data-f="a"]'),ans=ansEl?ansEl.innerText.trim():"";return (topic||ans)?`- **${topic||"Decision"}:** ${ans}`:"";});
 m+="\n\n## Original request\n"+$("blockquote.orig").innerText.trim().split("\n").map(x=>"> "+x).join("\n");
+const repEl=$("blockquote.reply-orig");
+if(repEl)m+="\n\n## Client’s reply\n"+repEl.innerText.trim().split("\n").map(x=>"> "+x).join("\n");
 m+="\n\n## Deliverables checklist\n"+g("d",l=>{const s=t(l),cb=l.querySelector("input");return s?`- [${cb&&cb.checked?"x":" "}] ${s}`:"";});
 let n=0;
 m+="\n\n## Questions for the client\n"+g("q",l=>{const s=t(l),p=l.querySelector('[data-f="p"]'),prio=p?p.innerText.trim():"";return s?`${++n}. ${prio?"["+prio+"] ":""}${s}`:"";});
@@ -421,11 +499,12 @@ a.remove();
 }
 }
 
-async function fetchAnalysis(text,signal){
+async function fetchAnalysis(text,reply,signal){
+const payload=reply?{text,reply}:{text};
 const res=await fetch("/api/analyze",{
 method:"POST",
 headers:{"Content-Type":"application/json"},
-body:JSON.stringify({text}),
+body:JSON.stringify(payload),
 signal
 });
 let data=null;
@@ -467,11 +546,28 @@ if(state.over){
 $("#req").focus();
 return;
 }
+const withReply=Boolean(opts.withReply);
+const replyText=withReply?state.replyTrimmed:"";
+if(withReply){
+  if(!replyText){
+    setReplyError("Paste the client’s reply first, or use Draft the brief above.");
+    $("#reply").focus();
+    return;
+  }
+  if(state.replyOver){
+    $("#reply").focus();
+    return;
+  }
+}
 if(!opts.skipConfirm&&!confirmDiscardEdits())return;
 
 setError("");
+setReplyError("");
 const t=state.trimmed;
-try{localStorage.setItem("br_req",$("#req").value)}catch{}
+try{
+  localStorage.setItem("br_req",$("#req").value);
+  if($("#reply").value)localStorage.setItem("br_reply",$("#reply").value);
+}catch{}
 
 const seq=++requestSeq;
 if(activeController)activeController.abort();
@@ -480,12 +576,12 @@ activeController=controller;
 let timedOut=false;
 const timeoutId=setTimeout(()=>{timedOut=true;controller.abort();},API_TIMEOUT_MS);
 
-setLoading(true);
+setLoading(true,withReply?"reply":"request");
 try{
 let result=null;
 let fallbackMeta={};
 try{
-const outcome=await fetchAnalysis(t,controller.signal);
+const outcome=await fetchAnalysis(t,replyText,controller.signal);
 result=outcome.result;
 if(!result&&outcome.fallbackReason){
   fallbackMeta={reason:outcome.fallbackReason,retryAfterSec:outcome.retryAfterSec};
@@ -503,10 +599,10 @@ fallbackMeta={reason:timedOut?"client_timeout":"network_error",retryAfterSec:nul
 
 if(seq!==requestSeq)return;
 if(!result){
-result=analyse(t);
+result=withReply?recheckWithReply(t,replyText):analyse(t);
 result.mode="rules";
 }
-render(result,t,fallbackMeta);
+render(result,t,fallbackMeta,replyText);
 }finally{
 clearTimeout(timeoutId);
 if(activeController===controller)activeController=null;
@@ -514,19 +610,26 @@ if(seq===requestSeq)setLoading(false);
 }
 }
 
-function pulseQuote(quote){
+function pulseQuote(quote,source){
 if(!quote)return;
-const marks=[...document.querySelectorAll("blockquote.orig mark")];
-const target=marks.find(m=>m.dataset.quote===quote);
+const sel=source==="reply"?"blockquote.reply-orig mark":"blockquote.orig mark";
+let marks=[...document.querySelectorAll(sel)];
+let target=marks.find(m=>m.dataset.quote===quote);
+if(!target){
+  marks=[...document.querySelectorAll("blockquote.orig mark")];
+  target=marks.find(m=>m.dataset.quote===quote);
+}
 if(!target)return;
-marks.forEach(m=>m.classList.remove("pulse"));
+document.querySelectorAll("blockquote.orig mark").forEach(m=>m.classList.remove("pulse"));
 target.classList.add("pulse");
 target.scrollIntoView({behavior:"smooth",block:"nearest"});
 setTimeout(()=>target.classList.remove("pulse"),1400);
 }
 
 $("#req").addEventListener("input",updateCounter);
-$("#go").addEventListener("click",()=>run());
+$("#reply").addEventListener("input",updateCounter);
+$("#go").addEventListener("click",()=>run({withReply:false}));
+$("#recheck").addEventListener("click",()=>run({withReply:true}));
 $("#clr").addEventListener("click",()=>{
 if(!isDrafting&&!confirmDiscardEdits())return;
 requestSeq++;
@@ -535,23 +638,44 @@ setLoading(false);
 hasUserEdits=false;
 currentResult=null;
 currentInputText="";
+currentReplyText="";
 currentFallbackMeta={};
 $("#req").value="";
+$("#reply").value="";
 setError("");
+setReplyError("");
 updateCounter();
 $("#out").innerHTML=EMPTY_GUIDE_HTML;
-try{localStorage.removeItem("br_req")}catch{}
+try{localStorage.removeItem("br_req");localStorage.removeItem("br_reply");}catch{}
 });
 
 ["s1","s2"].forEach(i=>$("#"+i).addEventListener("click",()=>{
 if(isDrafting)return;
 if(!confirmDiscardEdits())return;
 $("#req").value=SAMPLES[i];
+$("#reply").value="";
 updateCounter();
-run({skipConfirm:true});
+run({skipConfirm:true,withReply:false});
 }));
 
+$("#reply-sample").addEventListener("click",()=>{
+if(isDrafting)return;
+if(!confirmDiscardEdits())return;
+const curReq=$("#req").value.trim();
+const isS2=curReq===SAMPLES.s2.trim()||/photography|40 photos/i.test(curReq);
+if(!curReq)$("#req").value=SAMPLES.s1;
+$("#reply").value=isS2?REPLY_SAMPLES.s2:REPLY_SAMPLES.s1;
+updateCounter();
+run({skipConfirm:true,withReply:true});
+});
+
 document.addEventListener("click",e=>{
+const resBtn=e.target.closest("[data-resolve]");
+if(resBtn&&currentResult){
+  const updated=resolveContradiction(currentResult,resBtn.dataset.cid,resBtn.dataset.resolve);
+  render(updated,currentInputText,currentFallbackMeta,currentReplyText);
+  return;
+}
 const cpBtn=e.target.closest("#cp");
 if(cpBtn){copy();return;}
 const dlBtn=e.target.closest("#dl");
@@ -573,7 +697,7 @@ if(addBtn){addRow(addBtn.dataset.add);return;}
 const refEl=e.target.closest(".quote-ref");
 if(refEl){
 const liEl=refEl.closest("li");
-if(liEl&&liEl.dataset.quote)pulseQuote(liEl.dataset.quote);
+if(liEl&&liEl.dataset.quote)pulseQuote(liEl.dataset.quote,liEl.dataset.source);
 }
 });
 
@@ -583,7 +707,7 @@ const refEl=e.target.closest&&e.target.closest(".quote-ref");
 if(!refEl||refEl.isContentEditable)return;
 e.preventDefault();
 const liEl=refEl.closest("li");
-if(liEl&&liEl.dataset.quote)pulseQuote(liEl.dataset.quote);
+if(liEl&&liEl.dataset.quote)pulseQuote(liEl.dataset.quote,liEl.dataset.source);
 });
 
 document.addEventListener("input",e=>{
@@ -601,8 +725,9 @@ if(e.target&&e.target.id==="ptype-select"&&currentResult){
     e.target.value=currentResult.projectType||"other";
     return;
   }
-  const updated=applyProjectType(currentResult,e.target.value,currentInputText);
-  render(updated,currentInputText,currentFallbackMeta);
+  const combined=currentReplyText?`${currentInputText}\n${currentReplyText}`:currentInputText;
+  const updated=applyProjectType(currentResult,e.target.value,combined);
+  render(updated,currentInputText,currentFallbackMeta,currentReplyText);
   return;
 }
 if(e.target.type==="checkbox"){hasUserEdits=true;e.target.closest("li").classList.toggle("done",e.target.checked);}
@@ -618,7 +743,7 @@ if(activeController){activeController.abort();activeController=null;}
 setLoading(false);
 });
 
-try{const v=localStorage.getItem("br_req");if(v)$("#req").value=v}catch{}
+try{const v=localStorage.getItem("br_req");if(v)$("#req").value=v;const r=localStorage.getItem("br_reply");if(r)$("#reply").value=r;}catch{}
 updateCounter();
 </script>
 </body>

@@ -2,7 +2,7 @@
 
 **From a vague client request to a brief you can trust.**
 
-BriefReady turns a raw, ambiguous client message into an editable **Draft brief** and **Deliverables checklist** built strictly from confirmed details (marking unresolved fields as `To be confirmed`), alongside **Confirmed requirements**, **Unclear wording**, **Decisions still missing**, highlighted **Original request**, **Suggested (unconfirmed)** ideas, and **Questions to ask the client**.
+BriefReady turns a raw, ambiguous client message into an editable **Draft brief** and **Deliverables checklist** built strictly from confirmed details (marking unresolved fields as `To be confirmed`), alongside **Confirmed requirements**, **Unclear wording**, **Decisions still missing**, highlighted **Original request**, **Suggested (unconfirmed)** ideas, and **Questions to ask the client**. **No account or login required.**
 
 - **Live URL:** https://briefready-orpin-mu.vercel.app/
 - **Repository URL:** https://github.com/Nitish-Manikyam/briefready

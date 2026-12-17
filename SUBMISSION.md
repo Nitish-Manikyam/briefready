@@ -8,7 +8,7 @@
 
 ## How a Judge Can Test This in 2 Minutes
 
-1. Open **https://briefready-orpin-mu.vercel.app/** (no sign-in required) and click **Restaurant app** (wait for the **`AI draft`** badge).
+1. Open **https://briefready-orpin-mu.vercel.app/** (**no account or login required**) and click **Restaurant app** (wait for the **`AI draft`** badge).
 2. Inspect **Draft brief** and **Deliverables checklist** (built strictly from **Confirmed** details; unresolved fields read `To be confirmed`, while unconfirmed ideas appear separately under **Suggested, not confirmed by the client**), and click any quote reference to pulse its highlight in **Original request**.
 3. Edit a line inline, tick a deliverable, and click **Copy brief** or **Download .md** to export the edited Markdown. *(Optionally block `/api/analyze` in DevTools and re-run to test the **`Rule-based draft (AI unavailable)`** fallback.)*
 

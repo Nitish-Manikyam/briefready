@@ -641,6 +641,10 @@ async function main() {
     assert(html.includes("Ready in 3 quick steps") && html.includes("empty-sec"));
     assert(html.includes("p{L}") && html.includes("p{N}_") && html.includes("&#39;"));
     assert(!html.includes(".k-sug{border-left-color:var(--mute);opacity:.92}"));
+    assert(html.includes("No account or login required"));
+    assert(html.includes('for="reply"') && html.includes('id="recheck"') && html.includes('id="reply-sample"'));
+    assert(html.includes("Contradictions to resolve") && html.includes("Keep original") && html.includes("Use reply"));
+    assert(html.includes("recheckWithReply(") && html.includes("resolveContradiction("));
   });
 
   const server = createAppServer();
