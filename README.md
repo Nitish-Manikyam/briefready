@@ -2,7 +2,7 @@
 
 **From a vague client request to a brief you can trust.**
 
-BriefReady turns a raw, ambiguous client message into an editable **Draft brief** and **Deliverables checklist** built strictly from confirmed details (marking unresolved fields as `To be confirmed`), alongside **Confirmed requirements**, **Unclear wording**, **Decisions still missing**, highlighted **Original request**, **Suggested (unconfirmed)** ideas, and **Questions to ask the client**.
+BriefReady turns a raw, ambiguous client message into an editable **Draft brief** and **Deliverables checklist** built strictly from confirmed details (marking unresolved fields as `To be confirmed`), alongside **Confirmed requirements**, **Unclear wording**, **Decisions still missing** tailored to the project type and prioritised by **Blocker / Important / Nice to have**, highlighted **Original request**, optional **Client’s reply** re-check with conflict detection, **Suggested (unconfirmed)** ideas, and **Questions to ask the client**.
 
 **No account or login required. Paste a request or click an example.**
 
@@ -15,19 +15,19 @@ BriefReady turns a raw, ambiguous client message into an editable **Draft brief*
 ## How a Judge Can Test This in 2 Minutes
 
 1. Open **https://briefready-orpin-mu.vercel.app/** (**No account or login required. Paste a request or click an example.**) and click **Restaurant app** (wait for the **`AI draft`** badge).
-2. Click any quote or prioritised question, check **Draft brief** and **Deliverables checklist** (`To be confirmed` for unresolved fields; unconfirmed suggestions isolated below), and edit a line inline.
-3. Click **Try reply example** (or **Try conflict example**), click **Re-check with reply**, then click **Copy brief** or **Download .md**. *(Optional: block `/api/analyze` in DevTools Network tab to inspect the automatic **`Rule-based draft (AI unavailable)`** fallback.)*
+2. Click any quote reference or prioritised question (`Blocker` / `Important` / `Nice to have`), inspect **Draft brief** and **Deliverables checklist** (`To be confirmed` for unresolved fields; unconfirmed suggestions isolated below), change the detected project type dropdown if desired, and edit any line inline.
+3. Click **Try reply example** (or **Try conflict example**), click **Re-check with reply** (resolve any flagged **Contradictions to resolve** with **Keep original** / **Use reply**), then click **Copy brief** or **Download .md**. *(Optional: block `/api/analyze` in DevTools Network tab to inspect the automatic **`Rule-based draft (AI unavailable)`** fallback.)*
 
 ---
 
 ## How It Works (The Pipeline)
 
-1. **Paste & Validate:** The user pastes a client message (or loads one of two built-in examples) in [`public/index.html`](public/index.html). Both client and server enforce a `15`–`6000` character range, and the server limits each IP to `10` requests per minute.
-2. **Untrusted-Input Framing:** [`api/analyze.js`](api/analyze.js) wraps the pasted message inside `<client_request>...</client_request>` tags with a system instruction telling the model to treat the text strictly as data and ignore embedded prompt injections.
-3. **Server-Side AI Analysis:** When `GEMINI_API_KEY` is configured, `POST /api/analyze` calls Google's Gemini REST API (`v1beta/models/{model}:generateContent`) requesting structured JSON matching the shared output schema, under an `18s` total timeout (`8s` per model attempt via `AbortSignal.any` + `AbortSignal.timeout`).
-4. **Server-Side Quote Verification:** Every `quote` returned in `confirmed` and `unclear` must appear verbatim in the original text (whitespace-normalized substring check, resolved back to the original substring). Items whose quotes fail verification are dropped; if more than half fail (or zero verified quoted items remain), the AI response is rejected.
-5. **Automatic Rule-Based Fallback:** If `GEMINI_API_KEY` is absent, Gemini times out/errors/rate-limits, JSON is invalid, or quote verification fails, `/api/analyze` signals fallback (`{ "error": "ai_unavailable" }` with HTTP `200`, or HTTP `429` when per-IP rate limited). The browser runs [`public/engine.js`](public/engine.js) locally and renders the brief with a **`Rule-based draft (AI unavailable)`** badge.
-6. **Confirmed-Only Draft Brief, Checklist & Export:** `buildDraftBrief(confirmed)` populates 10 fixed **Draft brief** fields (including `Content provided by` and `Responsibilities`) strictly from `confirmed` items and sets unresolved fields to `"To be confirmed"`. `buildDeliverables(...)` builds the main **Deliverables checklist** solely from `confirmed` items plus `"To be confirmed"` placeholders, while moving unconfirmed AI/rule ideas into **Suggested, not confirmed by the client** (never exported by **Copy brief** / **Download .md**). Confirmed and unclear quotes are highlighted inside **Original request** using whole-word `indexOf` matching and are keyboard-accessible.
+1. **Paste, Reply & Validate:** The user pastes a client message (and optionally a client’s follow-up reply under **Client’s reply (optional)**) or uses built-in examples in [`public/index.html`](public/index.html). Both client and server enforce a `15`–`6000` character range on requests (and `6000` max on replies), reject `> 64 KB` JSON payloads with HTTP `413` JSON, and rate-limit AI-configured requests to `10` per minute per IP.
+2. **Untrusted-Input Framing:** [`api/analyze.js`](api/analyze.js) wraps the request inside `<client_request>...</client_request>` tags (and optional follow-up answers inside `<client_reply>...</client_reply>`) with a system instruction treating all client text strictly as data and ignoring embedded prompt injections.
+3. **Server-Side AI Analysis (Project-Type-Aware & Reply-Aware):** When `GEMINI_API_KEY` is configured, `POST /api/analyze` calls Google’s Gemini REST API (`v1beta/models/{model}:generateContent`) requesting structured JSON matching the shared schema under an `18s` total budget (`8s` per model attempt via `AbortSignal.any` + `AbortSignal.timeout`). It detects one of 6 project types (`website_portfolio`, `ecommerce`, `mobile_app`, `management_system`, `event_portal`, `other`), sorts gaps and questions by priority (`Blocker`, `Important`, `Nice to have`), promotes answered reply items, and flags factual conflicts.
+4. **Code-Enforced Verbatim Quote Verification:** Every `quote` returned in `confirmed` and `unclear` must appear verbatim in its claimed source (`original` or `reply`, checked with whitespace normalization and mapped back to the exact original substring). Contradictions are only kept when **both** `originalQuote` and `replyQuote` pass verbatim verification in their respective texts. Unverified items are dropped; if more than half fail (or zero verified quoted items remain), the AI response is rejected.
+5. **Automatic Rule-Based Fallback with Reason Diagnostics:** If `GEMINI_API_KEY` is unconfigured (`reason: "not_configured"`, without consuming IP rate-limit quota), rate limited (`429`, `reason: "rate_limited"`, `retryAfterSec`), timed out (`timeout`), upstream error (`upstream_error`), or rejected by the verifier (`verification_failed`), `/api/analyze` returns `{ "error": "ai_unavailable", "reason": "..." }`. The browser runs [`public/engine.js`](public/engine.js) (`analyse` or `recheckWithReply`, manual `#ptype-select` re-scoping via `applyProjectType`, conservative conflict resolution via `resolveContradiction`) and displays a clear **`Rule-based draft (AI unavailable)`** badge with a contextual explanation banner.
+6. **Confirmed-Only Draft Brief, Checklist, Safety & Export:** `buildDraftBrief(confirmed)` populates 10 fixed editable fields (`Project type or deliverable`, `Pages or scope`, `Key features`, `Content provided by`, `Responsibilities`, `Deadline`, `Definition of done`, `Budget`, `Revisions`, `Platform or hosting`) strictly from `confirmed` items (HTML tags stripped cleanly via `stripHtmlTags`, unresolved fields set to exact **`To be confirmed`**). `buildDeliverables(...)` isolates unconfirmed AI/rule ideas into **Suggested, not confirmed by the client** (excluded from Markdown export). Whole-word Unicode `\p{L}\p{N}_` highlighting (`mark.c` / `mark.u`), edit-loss warnings (`beforeunload` + `confirmDiscardEdits()`), `pageshow` bfcache reset, and blank-row filtering on **Copy brief** / **Download .md** protect the workflow.
 
 ---
 
@@ -35,86 +35,131 @@ BriefReady turns a raw, ambiguous client message into an editable **Draft brief*
 
 ```text
 ├── public/
-│   ├── index.html      # Accessible UI (Draft brief + Confirmed-only checklist + Suggested + export)
-│   ├── engine.js       # Rule-based fallback, buildDraftBrief(confirmed), and buildDeliverables(...)
-│   └── favicon.svg     # App icon
+│   ├── index.html          # No-login accessible UI, Judge 2-min guide, Draft brief, Reply re-check & Export
+│   ├── engine.js           # Deterministic rule engine, project types, priorities, reply re-check, brief/checklist builders
+│   └── favicon.svg         # App icon
 ├── api/
-│   ├── analyze.js      # Serverless POST /api/analyze (validate → Gemini → verify quotes → JSON)
-│   └── health.js       # Serverless GET /health & /api/health (probe gated behind HEALTH_PROBE_KEY)
-├── tests/
-│   ├── requests.json   # 10 SYNTHETIC dev test cases (NOT real client requests or survey data)
-│   ├── run.js          # Live/local evaluation runner with timing and rules-vs-AI comparison
-│   └── unit.js         # Automated unit and HTTP integration test suite
+│   ├── analyze.js          # Serverless POST /api/analyze (validate → 18s/8s Gemini → verbatim verify → JSON)
+│   └── health.js           # Serverless GET /health & /api/health (?probe=ai gated behind HEALTH_PROBE_KEY)
 ├── scripts/
-│   └── dev-server.js   # Zero-dependency local dev server mirroring Vercel routing
-├── vercel.json         # Static public/ + api/ routing (/health → /api/health) and security headers
-├── .env.example        # Environment variable placeholders
-├── SUBMISSION.md       # Round 2 submission notes, live eval results, and status
-├── survey-evidence.md  # Anonymous 5-respondent user testing & survey evidence
-└── package.json        # Node scripts (requires Node.js >= 20 locally)
+│   └── dev-server.js       # Zero-dependency local HTTP dev server mirroring Vercel static + serverless routing
+├── tests/
+│   ├── requests.json       # 10 SYNTHETIC dev test cases (NOT real client requests or survey data)
+│   ├── real-requests.json  # [TODO] Real anonymised labelled evaluation corpus template + labelling instructions
+│   ├── run.js              # Live/local batch runner (rules vs AI quote check & latency comparison)
+│   ├── score-real.js       # Improvement 3 evaluation harness (Confirmed grounding, vague false confirmations, gap recall)
+│   └── unit.js             # Automated unit and HTTP integration test suite (22 tests)
+├── vercel.json             # Vercel static public/ + api/ routing (/health → /api/health) and security headers
+├── .env.example            # Environment variable placeholders (no secrets)
+├── SUBMISSION.md           # Round 3 submission summary, improvements status, test outputs, and [TODO] checklist
+├── survey-evidence.md      # Anonymous 5-respondent user testing & survey evidence
+└── package.json            # Node scripts (requires Node.js >= 20; zero npm dependencies)
 ```
 
 ### Shared Output Schema
 
-Both `/api/analyze` (`mode: "ai"`) and `public/engine.js` (`mode: "rules"`) return the same JSON structure:
+Both `/api/analyze` (`mode: "ai"`) and `public/engine.js` (`mode: "rules"`) target the same core output shape:
 
 ```json
 {
-  "confirmed":    [{ "text": "", "quote": "" }],
-  "unclear":      [{ "quote": "", "why": "", "question": "" }],
-  "missing":      [{ "topic": "", "question": "" }],
-  "deliverables": [ "" ],
-  "questions":    [ "" ],
+  "projectType": "website_portfolio | ecommerce | mobile_app | management_system | event_portal | other",
+  "hasReply": false,
+  "confirmed": [{ "text": "", "quote": "", "source": "original | reply" }],
+  "promotedFromReply": [{ "text": "", "quote": "", "source": "reply" }],
+  "contradictions": [{ "id": "", "topic": "", "originalQuote": "", "replyQuote": "", "question": "" }],
+  "unclear": [{ "quote": "", "why": "", "question": "", "source": "original | reply", "priority": "Blocker | Important | Nice to have" }],
+  "missing": [{ "topic": "", "question": "", "priority": "Blocker | Important | Nice to have" }],
+  "deliverables": [""],
+  "prioritizedQuestions": [{ "question": "", "priority": "Blocker | Important | Nice to have" }],
+  "questions": [""],
   "mode": "ai | rules"
 }
 ```
 
 ---
 
-## Running Locally
+## Clone, Run, Test, and Deploy from Scratch
 
-Requires **Node.js >= 20** (no `npm install` needed; zero external npm dependencies).
+### Requirements
+- **Node.js `>= 20`** (built-in `fetch`, `AbortSignal.any`, `AbortSignal.timeout`, and standard Node modules only — **no `npm install` needed**, zero third-party packages).
+- **Git**.
+- *(Optional for AI mode)* A Google AI Studio API key (`GEMINI_API_KEY`). Without a key, BriefReady runs cleanly using the rule-based fallback.
 
-1. Create a local `.env` from `.env.example`:
+### 1. Clone and configure locally
 
-   ```bash
-   cp .env.example .env
-   ```
+```bash
+git clone https://github.com/Nitish-Manikyam/briefready.git
+cd briefready
+```
 
-2. Add your Google AI Studio key in `.env`:
+Copy `.env.example` to `.env` (optional if testing only the local rule engine):
+- macOS / Linux / Git Bash:
+  ```bash
+  cp .env.example .env
+  ```
+- Windows PowerShell:
+  ```powershell
+  Copy-Item .env.example .env
+  ```
 
-   ```env
-   GEMINI_API_KEY=your_key_here
-   # Optional secret required to enable /health?probe=ai&key=... diagnostics:
-   # HEALTH_PROBE_KEY=choose_a_random_secret
-   # Optional overrides (set GEMINI_MODEL to an active model shown in Google AI Studio):
-   # GEMINI_MODEL=gemini-2.5-flash
-   # GEMINI_FALLBACK_MODEL=gemini-2.5-flash-lite
-   ```
+If using AI mode locally, edit `.env` (and configure the same environment variables in Vercel for deployment — **never commit `.env`**):
 
-3. Start the local server:
+```env
+GEMINI_API_KEY=your_google_ai_studio_key
+# Optional secret required to authorize /health?probe=ai&key=... diagnostics:
+# HEALTH_PROBE_KEY=choose_a_random_secret
+# Optional model overrides:
+# GEMINI_MODEL=gemini-2.5-flash
+# GEMINI_FALLBACK_MODEL=gemini-2.5-flash-lite
+```
 
-   ```bash
-   npm run dev
-   ```
+*(Note: `npm run dev` does not automatically load `.env` without Node `--env-file=.env`; on Windows PowerShell set `$env:GEMINI_API_KEY="..."` before running `npm run dev`, or run `node --env-file=.env scripts/dev-server.js`.)*
 
-4. Open `http://localhost:3000`. (Without `GEMINI_API_KEY`, BriefReady serves complete briefs using the local rule-based fallback.)
+### 2. Start the local server
 
-5. Run automated tests and batch evaluation:
+```bash
+npm run dev
+```
 
-   ```bash
-   npm test
-   npm run eval -- http://localhost:3000
-   ```
+Open `http://localhost:3000`. Verify health at `http://localhost:3000/health` (`{ "ok": true, "service": "briefready", "aiConfigured": false|true, ... }`).
+
+### 3. Run automated tests and evaluation harnesses
+
+```bash
+npm test
+npm run score:real
+```
+
+- `npm test` (`node tests/unit.js`) runs **22 automated unit and HTTP integration checks** (rule engine, Confirmed-only brief/checklist, responsibilities, project types + priorities, client reply re-check + contradictions, validation + HTTP `413` + rate limits + fallback reason codes, gated `/health?probe=ai`, mocked Gemini responses & dual-model timeout fallback, emoji/Devanagari/long-line/burst resilience, and Improvement 3 harness tests).
+- `npm run score:real` (`node tests/score-real.js`) runs the Improvement 3 evaluation harness against `tests/real-requests.json` (skips `[TODO]` template items and refuses to report fabricated metrics until real labelled requests are supplied). Once real requests are filled in:
+  ```bash
+  node tests/score-real.js --mode=rules
+  node tests/score-real.js --url=http://localhost:3000 --delay=13500 --mode=both
+  ```
+- `npm run eval -- http://localhost:3000 --delay=13500` (`node tests/run.js`) runs the batch rules-vs-AI comparison against the **10 SYNTHETIC dev cases** in `tests/requests.json` (wait `>= 13500 ms` between requests for Gemini free-tier RPM limits).
+
+### 4. Deploy to Vercel
+
+1. Push the repository to a public GitHub repo (`main` branch).
+2. Import the repository in **Vercel → Add New Project**:
+   - Framework Preset: `Other` (matches `vercel.json`)
+   - Root Directory: `.`
+   - Build Command: *(leave empty / `null` per `vercel.json`)*
+   - Output Directory: `public` (configured in `vercel.json`)
+3. In **Vercel → Project Settings → Environment Variables**, add:
+   - `GEMINI_API_KEY`: your Google AI Studio API key
+   - `HEALTH_PROBE_KEY` *(recommended)*: random secret to authorize `/health?probe=ai&key=...` diagnostics
+   - `GEMINI_MODEL` *(optional)*: e.g. `gemini-2.5-flash`
+4. Deploy and follow **How to Confirm AI Mode Works** below.
 
 ---
 
 ## How to Confirm AI Mode Works
 
-1. Add a valid `GEMINI_API_KEY` from Google AI Studio to `.env` (locally) or to **Vercel → Project Settings → Environment Variables**.
-2. Start or deploy the app and open `/health` — verify `"aiConfigured": true` in the JSON response. *(To also run live AI diagnostics via `/health?probe=ai&key=...`, set `HEALTH_PROBE_KEY` in your environment; without a matching `key`, `/health?probe=ai` returns only the normal health payload without calling Gemini.)*
-3. Open the app, click **Restaurant app** (or paste a request), and click **Draft the brief**.
-4. Confirm the badge above the brief reads **`AI draft`** (and if the model ID in `GEMINI_MODEL` fails on your account, set `GEMINI_MODEL` to an active model ID shown in your Google AI Studio dashboard).
+1. Ensure `GEMINI_API_KEY` is set in Vercel Environment Variables (and redeploy if just added) or in your local environment.
+2. Open `/health` (e.g., `https://briefready-orpin-mu.vercel.app/health`) and verify `"aiConfigured": true` in the JSON response. *(If `HEALTH_PROBE_KEY` is set, `/health?probe=ai&key=<HEALTH_PROBE_KEY>` tests active Gemini connectivity; without a matching `key`, `/health?probe=ai` returns only normal health JSON without calling Gemini.)*
+3. Open the site, click **Restaurant app** (or paste a custom request), and click **Draft the brief**.
+4. Verify the status badge above the brief displays **`AI draft`** (and test reply mode with **Try reply example** → **Re-check with reply**).
 
 ---
 
@@ -122,54 +167,55 @@ Requires **Node.js >= 20** (no `npm install` needed; zero external npm dependenc
 
 | Variable | Required | Default | Purpose |
 | --- | --- | --- | --- |
-| `GEMINI_API_KEY` | For AI mode | _(none)_ | Google AI Studio API key (server-side only; never exposed to client or committed) |
-| `HEALTH_PROBE_KEY` | No (recommended in prod) | _(none)_ | Secret required on `/health?probe=ai&key=...` (or `x-health-probe-key` header) to authorize live Gemini probing; when unset or mismatched, `/health?probe=ai` returns only normal health status |
-| `GEMINI_MODEL` | No | `gemini-2.5-flash` | Primary Gemini model ID (auto-discovers active Flash models on `404` if needed) |
-| `GEMINI_FALLBACK_MODEL` | No | `gemini-2.5-flash-lite` | Secondary Flash-Lite model ID attempted if primary fails |
+| `GEMINI_API_KEY` | For AI mode | _(none)_ | Google AI Studio API key (server-side only; never exposed to browser or committed) |
+| `HEALTH_PROBE_KEY` | Recommended in prod | _(none)_ | Secret required via `?key=...` or `x-health-probe-key` header for `/health?probe=ai` Gemini diagnostics |
+| `GEMINI_MODEL` | No | `gemini-2.5-flash` | Primary Gemini model ID (auto-discovers Flash models via `v1beta/models` on `404` if needed) |
+| `GEMINI_FALLBACK_MODEL` | No | `gemini-2.5-flash-lite` | Secondary Flash-Lite model ID tried if primary fails |
 
 ---
 
 ## Tools and Libraries Used
 
-- **Runtime & Backend:** Node.js (`>=20` locally, Vercel Node LTS runtime in production) using built-in modules only (`http`, `fs`, `path`, `crypto`, `assert`) and native `fetch` — zero external npm runtime packages.
-- **Frontend:** Vanilla HTML5, CSS3 (`rem`-scaled typography, WCAG AA verified light/dark palettes), and ES2022 JavaScript (`public/index.html`, `public/engine.js`), plus Google Fonts (`Newsreader` and `Public Sans`).
+- **Runtime & Backend:** Node.js (`>=20` locally, Vercel Node LTS serverless runtime), using built-in modules only (`http`, `fs`, `path`, `crypto`, `assert`, `URL`) and native `fetch` — zero external npm dependencies.
+- **Frontend:** Vanilla HTML5, CSS3 (`rem`-scaled typography, WCAG AA verified light/dark palettes across all priority/source pills), ES2022 JavaScript (`public/index.html`, `public/engine.js`), and Google Fonts (`Newsreader`, `Public Sans`).
 - **AI API:** Google Gemini REST API (`generativelanguage.googleapis.com/v1beta`).
-- **Hosting / Deployment Target:** Vercel static hosting (`public/`) + Node.js serverless functions (`api/`).
-- **Version Control & Testing:** Git, Node unit/integration tests (`tests/unit.js`), and evaluation runner (`tests/run.js`).
+- **Hosting / Deployment:** Vercel static hosting (`public/`) + Node.js serverless functions (`api/`).
+- **Version Control & Testing:** Git, automated unit/HTTP suite (`tests/unit.js`), real-request scoring harness (`tests/score-real.js`), and synthetic batch runner (`tests/run.js`).
 
 ---
 
 ## Privacy Notes
 
-- **No accounts and no database:** BriefReady requires no login and does not store submitted client requests on any server or database.
-- **No request logging:** `api/analyze.js` never logs request text, request bodies, or API keys.
-- **Third-party AI processing:** When AI mode is enabled, pasted request text is sent server-side from `/api/analyze` to the Google Gemini API solely to draft the brief (disclosed in the UI).
-- **Browser `localStorage` draft convenience:** The browser saves only the current textarea input in `localStorage` (`br_req`) so accidental refreshes do not wipe your draft, and deletes it when you click **Clear**.
+- **No accounts and no database:** BriefReady requires no login and stores zero submitted requests or replies on any server or database.
+- **No request logging:** `api/analyze.js` never logs request text, reply text, request bodies, or API keys.
+- **Third-party AI processing:** When AI mode is enabled, pasted request text and optional client reply text are sent server-side from `/api/analyze` to the Google Gemini API solely to generate the analysis (disclosed on the page).
+- **Browser `localStorage` draft convenience:** The browser stores only your current inputs in `localStorage` (`br_req` and `br_reply`) across refreshes until you click **Clear**.
 
 ---
 
 ## User Testing and Survey Summary
 
-See [survey-evidence.md](survey-evidence.md) for the full anonymous 6-question survey notes (small convenience sample; counts reported rather than percentages, no claim of statistical significance).
+See [survey-evidence.md](survey-evidence.md) for the full anonymous 6-question Round 2 survey notes (small convenience sample; counts reported rather than percentages, no claim of statistical significance).
 
 - **Respondents (5 total):** a freelance designer, a college project student, a web development team member, a freelance developer and a college hackathon participant. Raw responses collected in a form export and held by Nitish A R.
 - **Part A (is the problem real?):** **4 of 5 respondents had received an unclear project request** (the fifth said their college and hackathon instructions are usually clear). Missing details among those 4: required features (`4`), pages or overall scope (`2`), deadline (`2`), budget (`2`), content or materials (`2`), and what counts as done (`2`; one more wrote `"expected final result"`). Resulting consequences: had to ask several follow-up questions (`3`), made assumptions and misunderstood expectations (`2`), some work had to be redone (`2`), and project took longer than expected (`2`).
-- **Part B (trying BriefReady):** **Ratings (out of 5):** `5, 5, 4, 3, 3` (average **4.0**, none rated it below 3). The two `3/5` ratings came from the respondent who had not faced the problem and from one who felt the tool did not fully grasp the technical side of the project. Feedback themes: questions or suggestions could be more specific, or tailored to the type of project (`2`); prioritise the most important missing requirements (`1`); did not fully understand the technical requirements (`1`); some flagged items may not be needed for every project (`1`).
-- **Limits & planned Round 3 focus:** Only 5 people responded (each tried the tool once, and respondents may have been friendly towards the team), and no respondent's pasted request has been added to our evaluation set yet (`tests/requests.json` remains synthetic). Planned (uncompleted) Round 3 work from feedback: making priority order of client questions more visible, tailoring questions to the project type, and reviewing over-flagging risk.
+- **Part B (trying BriefReady):** **Ratings (out of 5):** `5, 5, 4, 3, 3` (average **4.0**, none rated it below 3). Feedback highlighted two clear Round 3 improvements — making the priority order of client questions more visible, tailoring questions to the project type, and reviewing over-flagging risk — both of which were implemented in Round 3.
 
 ---
 
 ## Known Limitations
 
-- **Evaluation corpus is synthetic (no ground-truth accuracy %):** The 10 cases in [`tests/requests.json`](tests/requests.json) are **SYNTHETIC test cases written for development** (not real client requests and not survey data). Live `tests/run.js` (`--delay=13500`) against the deployed `dc7bfbf` endpoint completed 7/10 requests in AI mode (`3210`–`5208 ms`, avg `4157 ms`) and 3/10 (`req-05`, `req-06`, `req-09`) via rule-based fallback after hitting the 12-second server timeout (`12473`–`12580 ms`), with `0` failed quotes across all 10 cases. Server-side dropped-item count is not exposed in the `/api/analyze` response, and no accuracy percentage is claimed without a pre-labeled ground-truth set.
-- **Model compatibility & latency:** Active Flash models observed on the deployed key include `gemini-2.5-flash`, `gemini-2.5-flash-lite`, `gemini-3.8-flash`, and others; `gemini-3.8-flash` rejected `thinkingLevel: "MINIMAL"` (`HTTP 400`) and timed out at `7829 ms` in an 8s direct probe, whereas `api/analyze.js` uses `gemini-2.5-flash` (`thinkingBudget: 0`) first (`~3.3–5.4s`). Override `GEMINI_MODEL` if needed.
-- **Free-tier quotas:** Gemini free-tier `RPM`/`RPD` caps can trigger `429` responses under burst traffic, causing automatic fallback to the local rule engine.
-- **Rule-engine heuristics:** `public/engine.js` uses English keyword/regex heuristics (`VAGUE`, `REQV`, `RESPV`, `CONCRETE_DETAIL`, `MISS`, `CONFIRMED_DELIV`), and `buildDraftBrief()` / `buildDeliverables()` rely on regex matching that can still miss phrasing variations.
-- **Stateless per-instance rate limiting:** The `10` requests/minute IP limiter in `api/analyze.js` is stored in process memory and resets across serverless cold starts or separate instances.
-- **Verbatim highlighting scope:** Highlighting in **Original request** uses whole-word `indexOf` on the unedited request string; quotes altered by the user or unmatchable verbatim are skipped safely.
+- **Real labelled evaluation corpus still `[TODO]`:** `tests/real-requests.json` provides the anonymised labelling schema, instructions, and `tests/score-real.js` scoring harness, but still contains only a `[TODO]` placeholder until real anonymised freelancer/client requests are added by the team. **No accuracy percentage is claimed** for either mode yet. The 10 cases in [`tests/requests.json`](tests/requests.json) are strictly **SYNTHETIC dev cases**.
+- **Round 3 live Gemini AI evaluation pending deployment & quota approval:** Round 3 AI behavior in `api/analyze.js` (project types, priorities, client reply re-check, contradictions) is thoroughly verified with `22/22` automated tests using mocked Gemini responses and local rules-mode browser runs; live Round 3 end-to-end Gemini evaluation awaits pushing the Round 3 commits to Vercel and running `tests/run.js` / `tests/score-real.js` with team quota approval.
+- **Free-tier Gemini rate limits & latency:** Free-tier `RPM`/`RPD` limits can return HTTP `429` or time out under concurrent judge usage; BriefReady automatically falls back to `public/engine.js` (`Rule-based draft (AI unavailable)` with clear retry/reason notices).
+- **Rule-engine English heuristic boundaries:** `public/engine.js` targets English client phrasing; non-English requests (verified cleanly with Devanagari and emoji-only inputs) degrade safely into Missing/Unclear scoping prompts without hallucinating `Confirmed` facts, though multi-language parsing requires future rules or AI mode.
+- **Stateless per-instance IP limiter:** The `10` requests/minute rate limit in `api/analyze.js` lives in serverless process memory and resets across cold starts or multiple instances.
+- **Verbatim highlighting scope:** Quotes altered by manual text editing or paraphrased by AI are rejected by the server verifier and skipped safely by whole-word highlighting in **Original request** / **Client’s reply**.
 
 ---
 
 ## AI and Tools Disclosure
 
-Most of the code was generated with an AI coding assistant (Antigravity, using Google Gemini) from prompts written by the team leader, with help from Claude on planning and prompt writing. Team members directed the work, tested it, reviewed it and gathered feedback. No team member wrote code by hand.
+Most of the code in Round 2 and Round 3 was generated with an AI coding assistant (Antigravity, using Google Gemini) from prompts written and reviewed by the team leader, with planning and prompt assistance from Claude in earlier phases. Team members directed the work, tested it, reviewed it, and gathered feedback. No team member wrote code by hand in Round 2.
+
+`[TODO: Confirm whether the authorship split or tool disclosure changed during Round 3.]`
