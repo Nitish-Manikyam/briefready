@@ -646,7 +646,8 @@ async function main() {
   await test("Frontend HTML wires Draft brief section, Confirmed-only checklist, Suggested section, ARIA attributes, whole-word quote highlight, and Markdown export", () => {
     const html = fs.readFileSync(path.join(__dirname, "../public/index.html"), "utf8");
     assert(html.includes("<h2>Draft brief</h2>"));
-    assert(html.includes("buildDraftBrief(confirmed)"));
+    assert(html.includes("buildDraftBrief(confirmed,contradictions)"));
+    assert(html.includes("reconcileWithDraftBrief(") && html.includes(".bf-val.conflict"));
     assert(html.includes("buildDeliverables(confirmed,unclear,missing,deliverables)"));
     assert(html.includes("<h2>Suggested, not confirmed by the client</h2>"));
     assert(!html.includes('g("sug"'));
