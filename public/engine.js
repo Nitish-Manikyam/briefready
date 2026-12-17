@@ -243,6 +243,14 @@
       .map(({ question, priority }) => ({ question, priority }));
   }
 
+  function hasUserAuthTerms(str) {
+    const cleaned = String(str || "")
+      .replace(/\b(?:hosted|hosting|deploy(?:ed|ment)?|publish(?:ed)?)\s+on\b[^.;!]*\baccounts?\b/gi, " ")
+      .replace(/\b(?:vercel|aws|netlify|heroku|cloudflare|digitalocean|google\s+play|apple|developer|play\s+store|app\s+store|hosting|cloud|bank|merchant|razorpay|stripe|paypal|existing|our|your|their)\s+accounts?\b/gi, " ")
+      .replace(/\baccount\s+(?:details|id|credentials|number)\b/gi, " ");
+    return /\b(login|log[- ]?in|sign[- ]?in|sign[- ]?up|otp|google\s+login|guest\s+mode|user\s+accounts?|customer\s+accounts?|member\s+accounts?|accounts?\s+for\s+(?:users?|customers?|members?|students?|patients?)|register|admin)\b/i.test(cleaned);
+  }
+
   const DELIV = [
     [/\b(website|site|portfolio|landing)\b/i, ["Page structure and sitemap", "Responsive design for phone, tablet and desktop", "Live site on the agreed domain"]],
     [/\b(app|android|ios|mobile)\b/i, ["App screens and navigation flow", "Working app build for each platform", "App store listing, if required"]],
@@ -252,7 +260,7 @@
     [/\b(pay|payment|upi|razorpay|stripe)\b/i, ["Payment gateway integration", "Test transactions and refund handling"]],
     [/\b(gallery|photos?|images?|portfolio)\b/i, ["Image gallery with fast loading", "Image optimisation"]],
     [/\b(contact form|form|email|enquir)/i, ["Contact form with email delivery", "Spam protection"]],
-    [/\b(login|sign[- ]?in|account|register|admin)\b/i, ["User accounts and login", "Admin area to manage content"]],
+    [/\b(login|sign[- ]?in|account|register|admin)\b/i, ["User accounts and login", "Admin area to manage content"], hasUserAuthTerms],
     [/\b(ai|smart|recommend|chatbot)\b/i, ["Written definition of the AI feature", "Test cases to check its output"]],
     [/\b(dashboard|report|analytics|track)\b/i, ["Dashboard views and reports", "Data export"]]
   ];
@@ -276,9 +284,10 @@
     [/\b(whatsapp|sms|notifications?|reminders?)\b/i, "Automated reminder / notification integration"],
     [/\b(order(?:\s+food)?|cart|checkout|e-?commerce)\b/i, "Online ordering / checkout flow"],
     [/\b(pay|payment|upi|razorpay|stripe|paypal)\b/i, "Online payment integration (as specified)"],
-    [/\b(gallery|at\s+least\s+\d+\s+photos?)\b/i, "Image gallery (matching stated scope)"],
+    [/\b(gallery|at\s+least\s+\d+\s+photos?|\d+\s+photos?)\b/i, "Image gallery (matching stated scope)"],
     [/\b(contact\s+form|emails?\s+me|email\s+delivery)\b/i, "Contact form with email delivery"],
-    [/\b(login|sign[- ]?in|account|register|admin)\b/i, "User login / admin access"],
+    [/\b(login|log[- ]?in|sign[- ]?in|sign[- ]?up|account|accounts|register|admin)\b/i, "User login / admin access", hasUserAuthTerms],
+    [/\b(?:hosted|hosting|deploy(?:ed|ment)?)\s+on\b[^.;!]*\b(?:vercel|netlify|aws|cloud|server|domain)\b/i, "Deployment to stated hosting"],
     [/\b(dashboard|report|analytics|export|csv|excel)\b/i, "Dashboard views and data export"]
   ];
 
@@ -362,8 +371,8 @@
       ...confItems.map(x => `${x && x.text || ""} ${x && x.quote || ""}`),
       ...unclearItems.map(x => `${x && x.quote || ""} ${x && x.why || ""}`)
     ].join("\n");
-    DELIV.forEach(([re, items]) => {
-      if (re.test(allConfAndUnclear)) items.forEach(addSug);
+    DELIV.forEach(([re, items, guard]) => {
+      if (re.test(allConfAndUnclear) && (!guard || guard(allConfAndUnclear))) items.forEach(addSug);
     });
     GEN.forEach(addSug);
 
@@ -448,9 +457,135 @@
     return matching.length > 0 ? matching : [display];
   }
 
+  function capitalizeFirst(str) {
+    if (!str) return str;
+    return str.charAt(0).toUpperCase() + str.slice(1);
+  }
+
+  function cleanBriefFact(raw, fieldKey) {
+    let s = stripHtmlTags(raw).trim();
+    if (!s) return "";
+
+    if (fieldKey === "pagesOrScope" || fieldKey === "deadline" || fieldKey === "budget") {
+      s = s.replace(/\s+\b(?:instead\s+of|rather\s+than)\b[^.;!]*$/i, "").trim();
+    }
+
+    if (fieldKey === "deadline") {
+      if (/^(?:actually,?\s*)?(?:move|push|shift|bump|change|update)\s+(?:the\s+)?launch\b/i.test(s)) {
+        return s
+          .replace(/^(?:actually,?\s*)?(?:move|push|shift|bump|change|update)\s+(?:the\s+)?launch\b\s*/i, "Launch ")
+          .replace(/^Launch\s+to\s+/i, "Launch by ")
+          .replace(/\.+$/, "")
+          .trim();
+      }
+      if (/^(?:actually,?\s*)?(?:move|push|shift|bump|change|update|set)\s+(?:the\s+)?(?:deadline|delivery(?:\s+date)?)(?:\s+(?:to|is|as|=|:))?\s*/i.test(s)) {
+        return s
+          .replace(/^(?:actually,?\s*)?(?:move|push|shift|bump|change|update|set)\s+(?:the\s+)?(?:deadline|delivery(?:\s+date)?)(?:\s+(?:to|is|as|=|:))?\s*/i, "Launch by ")
+          .replace(/\.+$/, "")
+          .trim();
+      }
+      if (/^(?:actually,?\s*)?(?:change|move|update)\s+to\s+/i.test(s)) {
+        return s
+          .replace(/^(?:actually,?\s*)?(?:change|move|update)\s+to\s+/i, "Launch by ")
+          .replace(/\.+$/, "")
+          .trim();
+      }
+      return s;
+    }
+
+    if (fieldKey === "pagesOrScope") {
+      const before = s;
+      s = s
+        .replace(/^(?:actually,?\s+|also,?\s+|now,?\s+|just\s+|please\s+)/i, "")
+        .replace(/^(?:(?:it|the\s+(?:site|website|app))\s+)?(?:must|should|will|needs?\s+to)\s+(?:have|include|contain)\s+(?:a|an)?\s*/i, "")
+        .replace(/^(?:include|have|make\s+(?:it|them)|change\s+(?:it\s+)?to|update\s+(?:it\s+)?to|set\s+(?:it\s+)?to)\s+/i, "")
+        .replace(/^(?:an?\s+)(?=(?:about|home|contact|services?|faq|menu|portfolio|gallery)\b)/i, "")
+        .replace(/\.+$/, "")
+        .trim();
+      if (s !== before) s = capitalizeFirst(s);
+      return s;
+    }
+
+    if (fieldKey === "projectType") {
+      const stripped = s
+        .replace(/^(?:hi,?\s*|hello,?\s*)?(?:i|we)\s+(?:need|want|would\s+like)\s+(?:a|an)\s+/i, "")
+        .trim();
+      if (stripped !== s) return capitalizeFirst(stripped.replace(/\.+$/, ""));
+      return s;
+    }
+
+    if (fieldKey === "keyFeatures") {
+      const stripped = s
+        .replace(/^(?:a|an)\s+(?=contact\s+form|gallery|booking|cart|checkout|login)/i, "")
+        .trim();
+      if (stripped !== s) return stripped.replace(/\.+$/, "").trim();
+      return s;
+    }
+
+    if (fieldKey === "budget") {
+      const before = s;
+      s = s
+        .replace(/^(?:actually,?\s+|also,?\s+|now,?\s+)/i, "")
+        .replace(/^(?:change|update|set)\s+(?:the\s+)?budget\s+to\s+/i, "Budget ")
+        .replace(/^Fixed\s+budget\s+is\s+/i, "Fixed budget ")
+        .trim();
+      if (s !== before) s = capitalizeFirst(s.replace(/\.+$/, ""));
+      return s;
+    }
+
+    if (fieldKey === "platformOrHosting") {
+      const before = s;
+      s = s
+        .replace(/^(?:it\s+will\s+be\s+|will\s+be\s+)/i, "")
+        .trim();
+      if (s !== before) return capitalizeFirst(s.replace(/\.+$/, ""));
+      return s.replace(/\.+$/, "");
+    }
+
+    if (fieldKey === "contentProvidedBy") {
+      const firstPerson = s.match(/^(?:i|we)\s+(?:will\s+|can\s+|shall\s+)?(?:send|provide|supply|upload|share|deliver|give)\s+(?:the\s+|all\s+)?(.+)$/i);
+      if (firstPerson) {
+        const asset = firstPerson[1].replace(/\s+(?:later|soon|next\s+\w+|by\s+\w+)$/i, "").replace(/\.+$/, "").trim();
+        return `Client (${asset})`;
+      }
+      const clientWill = s.match(/^Client\s+(?:will\s+)?(?:send|provide)\s+(?:the\s+|all\s+)?(.+)$/i);
+      if (clientWill) {
+        const asset = clientWill[1].replace(/\.+$/, "").trim();
+        return `Client (${asset})`;
+      }
+      return s;
+    }
+
+    if (fieldKey === "responsibilities") {
+      const firstPerson = s.match(/^(?:i|we)\s+(?:will\s+|can\s+|shall\s+)?(?:send|provide|supply|upload|share|deliver|give)\s+(?:the\s+|all\s+)?(.+)$/i);
+      if (firstPerson) {
+        return `Client will provide the ${firstPerson[1].replace(/\.+$/, "").trim()}`;
+      }
+      return s;
+    }
+
+    return s;
+  }
+
+  function matchFieldForContradiction(conflict) {
+    const topic = String(conflict && conflict.topic || "").toLowerCase();
+    if (/budget|price/.test(topic)) return "budget";
+    if (/deadline|date|timing/.test(topic)) return "deadline";
+    if (/page|scope|photo|image|screen|module|count/.test(topic)) return "pagesOrScope";
+    if (/platform|host/.test(topic)) return "platformOrHosting";
+    if (/revision|round/.test(topic)) return "revisions";
+    const sample = `${conflict && conflict.originalQuote || ""} ${conflict && conflict.replyQuote || ""}`;
+    const matched = DRAFT_BRIEF_FIELDS.find(f => f.re.test(sample) && (!f.guard || f.guard(sample)));
+    return matched ? matched.key : null;
+  }
+
   // Built strictly from confirmed items; never reads unclear, missing, or guesses.
-  function buildDraftBrief(confirmed) {
+  // Unresolved contradictions surface explicit conflict markers showing both values until resolved.
+  function buildDraftBrief(confirmed, contradictions) {
     const items = Array.isArray(confirmed) ? confirmed : [];
+    const unresolved = (Array.isArray(contradictions) ? contradictions : [])
+      .filter(c => c && c.resolution !== "resolved_original" && c.resolution !== "resolved_reply");
+
     return DRAFT_BRIEF_FIELDS.map(field => {
       const matched = [];
       const seen = new Set();
@@ -474,22 +609,44 @@
           const candidates = field.splitClauses ? extractClauses(usableDisplay, field.re) : [usableDisplay];
           for (const candidate of candidates) {
             if ((field.key === "pagesOrScope" || field.key === "keyFeatures") && NEGATION_RE.test(candidate)) continue;
-            const norm = candidate.toLowerCase();
+            const cleaned = cleanBriefFact(candidate, field.key);
+            if (!cleaned) continue;
+            const norm = cleaned.toLowerCase();
             if (!seen.has(norm)) {
               seen.add(norm);
-              matched.push(candidate);
+              matched.push(cleaned);
             }
           }
         }
       }
-      const value = matched.length === 0
-        ? "To be confirmed"
-        : (matched.length === 1 ? matched[0] : matched.map(v => v.replace(/\.$/, "")).join("; "));
+
+      const fieldConflicts = unresolved.filter(c => matchFieldForContradiction(c) === field.key);
+      const conflictNotes = fieldConflicts.map(c => {
+        const origLabel = cleanBriefFact(c.originalText || c.originalQuote, field.key).replace(/\.+$/, "") || c.originalQuote;
+        const repLabel = cleanBriefFact(c.replyText || c.replyQuote, field.key).replace(/\.+$/, "") || c.replyQuote;
+        return `Conflict — choose: "${origLabel}" vs "${repLabel}"`;
+      });
+
+      const hasConflict = conflictNotes.length > 0;
+      const baseValue = matched.length === 1
+        ? matched[0]
+        : matched.map(v => v.replace(/\.$/, "")).join("; ");
+
+      let value = "To be confirmed";
+      if (hasConflict) {
+        value = baseValue
+          ? `${baseValue}; ${conflictNotes.join("; ")}`
+          : conflictNotes.join("; ");
+      } else if (matched.length > 0) {
+        value = baseValue;
+      }
+
       return {
         key: field.key,
         label: field.label,
         value,
-        isConfirmed: matched.length > 0
+        isConfirmed: matched.length > 0,
+        hasConflict
       };
     });
   }
@@ -739,16 +896,25 @@
     const clean = String(sentence || "").trim();
     if (!clean) return [];
     const parts = clean
-      .split(/\s*,\s+(?:and\s+)?|\s*;\s+|\s+and\s+(?=(?:also\s+|move\b|push\b|change\b|update\b|set\b|launch\b|deadline\b|budget\b|host(?:ed|ing)?\b|include\b|revisions?\b|client\b|we\b|i\b|android\b|ios\b|payments?\b|delivery\b))/i)
+      .split(/\s*,\s+(?:and\s+)?|\s*;\s+|\s+and\s+(?=(?:also\s+|actually\b|now\b|move\b|push\b|change\b|update\b|set\b|make\b|reduce\b|increase\b|shift\b|launch\b|deadline\b|budget\b|host(?:ed|ing)?\b|include\b|revisions?\b|client\b|we\b|i\b|android\b|ios\b|payments?\b|delivery\b))/i)
       .map(p => p.trim())
       .filter(p => p.length > 3);
     return parts.length > 0 ? parts : [clean];
   }
 
+  function extractReplyTargetView(str) {
+    return String(str || "")
+      .replace(/\b(?:instead\s+of|rather\s+than)\s+[^.;!]+/gi, " ")
+      .replace(/\bfrom\s+([^.;!?]{1,40}?)\s+to\b/gi, " to ")
+      .replace(/\b(?:change|update|move|push|shift|bump|replace)\s+(?:the\s+)?(?:\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\s+\d{1,2}|(?:₹|\$|€|£|\brs\.?\s*)?\d[\d,]*k?\b|\d+\s*(?:pages?|photos?|images?))\s+(?:to|with|for)\b/gi, " to ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
   function extractMoneyValues(str) {
     const out = [];
     const s = String(str || "");
-    const re = /(?:₹|\$|€|£|\brs\.?\s*|\binr\s*|\busd\s*)(\d[\d,]*(?:\.\d+)?)\s*(k\b)?|\b(\d[\d,]*(?:\.\d+)?)\s*(k)?\s*(?:inr|usd|eur|gbp|rupees)\b|\bbudget\s+(?:is|of|now|around)?\s*(?:₹|\$|rs\.?\s*)?(\d[\d,]*(?:\.\d+)?)\s*(k\b)?/gi;
+    const re = /(?:₹|\$|€|£|\brs\.?\s*|\binr\s*|\busd\s*)(\d[\d,]*(?:\.\d+)?)\s*(k\b)?|\b(\d[\d,]*(?:\.\d+)?)\s*(k)?\s*(?:inr|usd|eur|gbp|rupees)\b|\bbudget\s+(?:is(?:\s+now)?|of|now|around|to|=|:)?\s*(?:fixed\s+(?:at|to)\s+)?(?:₹|\$|€|£|\brs\.?\s*)?(\d[\d,]*(?:\.\d+)?)\s*(k\b)?/gi;
     let m;
     while ((m = re.exec(s)) !== null) {
       const numRaw = m[1] || m[3] || m[5];
@@ -783,13 +949,22 @@
   function extractUnitCounts(str) {
     const out = [];
     const s = String(str || "");
-    const re = /\b(\d+)\s*[-\s]?(pages?|photos?|images?|screens?|doctors?|students?|events?|users?|revisions?|rounds?)\b/gi;
+    const normUnit = u => {
+      const low = u.toLowerCase().replace(/s$/, "");
+      return low === "image" ? "photo" : low;
+    };
+    const re1 = /\b(\d+)\s*[-\s]?(pages?|photos?|images?|screens?|doctors?|students?|events?|users?|revisions?|rounds?)\b/gi;
     let m;
-    while ((m = re.exec(s)) !== null) {
-      const n = Number(m[1]);
-      let unit = m[2].toLowerCase().replace(/s$/, "");
-      if (unit === "image") unit = "photo";
-      out.push({ unit, value: n });
+    while ((m = re1.exec(s)) !== null) {
+      out.push({ unit: normUnit(m[2]), value: Number(m[1]) });
+    }
+    const re2 = /\b(pages?|photos?|images?|screens?|doctors?|students?|events?|users?|revisions?|rounds?)\b[^.!?;]{0,28}?\b(?:to|now|=|be|:)\s*(\d+)\b/gi;
+    while ((m = re2.exec(s)) !== null) {
+      const unit = normUnit(m[1]);
+      const val = Number(m[2]);
+      if (!out.some(x => x.unit === unit && x.value === val)) {
+        out.push({ unit, value: val });
+      }
     }
     return out;
   }
@@ -818,10 +993,11 @@
     for (const o of origEntries) {
       for (const r of replyEntries) {
         if (!isVerbatimIn(o.quote, originalText) || !isVerbatimIn(r.quote, replyText)) continue;
+        const replyTarget = extractReplyTargetView(r.quote);
 
         // 1. Price / Budget numbers conflict
         const oMoney = extractMoneyValues(o.quote);
-        const rMoney = extractMoneyValues(r.quote);
+        const rMoney = extractMoneyValues(replyTarget);
         if (oMoney.length > 0 && rMoney.length > 0 && !oMoney.some(v => rMoney.includes(v))) {
           const k = `budget:${o.quote}:${r.quote}`.toLowerCase();
           if (!seenKeys.has(k)) {
@@ -829,9 +1005,9 @@
             contradictions.push({
               id: `c-${cid++}`,
               topic: "Budget",
-              originalText: o.text,
+              originalText: cleanBriefFact(o.text, "budget") || o.text,
               originalQuote: o.quote,
-              replyText: r.text,
+              replyText: cleanBriefFact(r.text, "budget") || r.text,
               replyQuote: r.quote,
               question: `Contradiction on Budget: keep original ("${o.quote}") or use reply ("${r.quote}")?`,
               resolution: "unresolved"
@@ -841,7 +1017,7 @@
 
         // 2. Date / Deadline conflict
         const oDates = extractDateKeys(o.quote);
-        const rDates = extractDateKeys(r.quote);
+        const rDates = extractDateKeys(replyTarget);
         if (oDates.length > 0 && rDates.length > 0 && !oDates.some(v => rDates.includes(v))) {
           const k = `deadline:${o.quote}:${r.quote}`.toLowerCase();
           if (!seenKeys.has(k)) {
@@ -849,9 +1025,9 @@
             contradictions.push({
               id: `c-${cid++}`,
               topic: "Deadline",
-              originalText: o.text,
+              originalText: cleanBriefFact(o.text, "deadline") || o.text,
               originalQuote: o.quote,
-              replyText: r.text,
+              replyText: cleanBriefFact(r.text, "deadline") || r.text,
               replyQuote: r.quote,
               question: `Contradiction on Deadline: keep original ("${o.quote}") or use reply ("${r.quote}")?`,
               resolution: "unresolved"
@@ -861,20 +1037,21 @@
 
         // 3. Same-unit explicit numeric scope counts conflict (e.g. 4 pages vs 8 pages)
         const oCounts = extractUnitCounts(o.quote);
-        const rCounts = extractUnitCounts(r.quote);
+        const rCounts = extractUnitCounts(replyTarget);
         for (const oc of oCounts) {
           for (const rc of rCounts) {
             if (oc.unit === rc.unit && oc.value !== rc.value) {
               const labelUnit = oc.unit === "page" ? "Pages or scope" : `Count (${oc.unit}s)`;
+              const fieldKey = (oc.unit === "revision" || oc.unit === "round") ? "revisions" : "pagesOrScope";
               const k = `${oc.unit}:${o.quote}:${r.quote}`.toLowerCase();
               if (!seenKeys.has(k)) {
                 seenKeys.add(k);
                 contradictions.push({
                   id: `c-${cid++}`,
                   topic: labelUnit,
-                  originalText: o.text,
+                  originalText: cleanBriefFact(o.text, fieldKey) || o.text,
                   originalQuote: o.quote,
-                  replyText: r.text,
+                  replyText: cleanBriefFact(r.text, fieldKey) || r.text,
                   replyQuote: r.quote,
                   question: `Contradiction on ${labelUnit}: keep original ("${o.quote}") or use reply ("${r.quote}")?`,
                   resolution: "unresolved"
