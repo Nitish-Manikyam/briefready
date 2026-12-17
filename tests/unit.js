@@ -4,11 +4,24 @@ const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
 const http = require("http");
-const { SAMPLES, analyse, buildDraftBrief, buildDeliverables, DRAFT_BRIEF_FIELDS, split } = require("../public/engine");
+const {
+  SAMPLES,
+  PROJECT_TYPES,
+  PRIORITY_LEVELS,
+  detectProjectType,
+  applyProjectType,
+  analyse,
+  buildDraftBrief,
+  buildDeliverables,
+  DRAFT_BRIEF_FIELDS,
+  split
+} = require("../public/engine");
 const analyzeHandler = require("../api/analyze");
 const { createAppServer } = require("../scripts/dev-server");
 
 const {
+  PROJECT_TYPE_IDS,
+  PRIORITY_LEVELS: API_PRIORITY_LEVELS,
   verifyAnalysis,
   validateInput,
   checkRateLimit,
@@ -367,6 +380,90 @@ async function main() {
     );
     assert.strictEqual(mostlyBad.ok, false);
     assert.strictEqual(mostlyBad.reason, "verification_failed");
+  });
+
+  await test("Improvement 2: detects project types, uses type-specific checklists, sorts Blocker/Important/Nice to have priorities in AI & rules, and supports manual override", () => {
+    assert.deepStrictEqual(PROJECT_TYPES.map(t => t.id), PROJECT_TYPE_IDS);
+    assert.deepStrictEqual(PRIORITY_LEVELS, API_PRIORITY_LEVELS);
+
+    assert.strictEqual(detectProjectType(SAMPLES.s2), "website_portfolio");
+    assert.strictEqual(detectProjectType("Looking for an ecommerce site to sell handmade candles with cart and checkout."), "ecommerce");
+    assert.strictEqual(detectProjectType("Need an Android app on Play Store for drivers."), "mobile_app");
+    assert.strictEqual(detectProjectType("Build a school management system with attendance modules and staff roles."), "management_system");
+    assert.strictEqual(detectProjectType("We need an event registration portal for 500 participants with QR tickets."), "event_portal");
+    assert.strictEqual(detectProjectType("Build something cool for our small team."), "other");
+
+    // E-commerce checklist covers payments, product catalog, and delivery/shipping
+    const ecomOut = analyse("We want a nice online store for handmade candles.");
+    assert.strictEqual(ecomOut.projectType, "ecommerce");
+    const ecomTopics = ecomOut.missing.map(m => m.topic.toLowerCase());
+    assert(ecomTopics.some(t => /payment/i.test(t)), "Ecommerce checklist must ask about payments");
+    assert(ecomTopics.some(t => /product|catalog/i.test(t)), "Ecommerce checklist must ask about product management");
+    assert(ecomTopics.some(t => /delivery|shipping/i.test(t)), "Ecommerce checklist must ask about delivery");
+
+    // Management system checklist covers modules and admin roles
+    const mgmtOut = analyse("We need an internal management system for our clinic staff.");
+    assert.strictEqual(mgmtOut.projectType, "management_system");
+    const mgmtTopics = mgmtOut.missing.map(m => m.topic.toLowerCase());
+    assert(mgmtTopics.some(t => /module/i.test(t)), "Management system checklist must ask about modules");
+    assert(mgmtTopics.some(t => /role|permission/i.test(t)), "Management system checklist must ask about user roles");
+
+    // Priority ordering in rules mode: Blocker <= Important <= Nice to have
+    const rank = { "Blocker": 0, "Important": 1, "Nice to have": 2 };
+    assert(ecomOut.prioritizedQuestions.length >= 5);
+    assert(ecomOut.prioritizedQuestions.some(q => q.priority === "Blocker"));
+    assert(ecomOut.prioritizedQuestions.some(q => q.priority === "Important"));
+    assert(ecomOut.prioritizedQuestions.some(q => q.priority === "Nice to have"));
+    for (let i = 1; i < ecomOut.prioritizedQuestions.length; i++) {
+      assert(
+        rank[ecomOut.prioritizedQuestions[i - 1].priority] <= rank[ecomOut.prioritizedQuestions[i].priority],
+        "Rule-mode questions must be sorted Blocker -> Important -> Nice to have"
+      );
+    }
+    assert.deepStrictEqual(ecomOut.questions, ecomOut.prioritizedQuestions.map(q => q.question));
+
+    // Manual override switches type-specific missing decisions while keeping verified items
+    const switched = applyProjectType(ecomOut, "management_system", "We want a nice online store for handmade candles.");
+    assert.strictEqual(switched.projectType, "management_system");
+    assert.strictEqual(switched.detectedType, "ecommerce");
+    assert(switched.missing.some(m => /role|permission/i.test(m.topic)));
+
+    // AI mode verifyAnalysis normalizes and sorts priorities strictly Blocker -> Important -> Nice to have
+    const aiText = "Need an e-commerce store with a nice theme and fast checkout.";
+    const aiOut = verifyAnalysis(
+      {
+        projectType: "ecommerce",
+        confirmed: [{ text: "E-commerce store", quote: "Need an e-commerce store" }],
+        unclear: [{ quote: "nice theme", why: "Subjective style", question: "What visual style?", priority: "Nice to have" }],
+        missing: [
+          { topic: "Analytics", question: "Do you need sales analytics?", priority: "Nice to have" },
+          { topic: "Budget", question: "What is the budget?", priority: "Blocker" },
+          { topic: "Content", question: "Who supplies photos?", priority: "Important" }
+        ],
+        deliverables: ["E-commerce store"],
+        prioritizedQuestions: [
+          { question: "Do you need sales analytics?", priority: "Nice to have" },
+          { question: "Who supplies photos?", priority: "Important" },
+          { question: "What is the budget?", priority: "Blocker" }
+        ],
+        questions: ["Do you need sales analytics?", "Who supplies photos?", "What is the budget?"]
+      },
+      aiText
+    );
+    assert.strictEqual(aiOut.ok, true);
+    assert.strictEqual(aiOut.data.projectType, "ecommerce");
+    assert.deepStrictEqual(
+      aiOut.data.prioritizedQuestions.map(q => q.priority),
+      ["Blocker", "Important", "Nice to have", "Nice to have"]
+    );
+    assert.strictEqual(aiOut.data.questions[0], "What is the budget?");
+
+    // Manual override also works cleanly on AI output without losing verified confirmed/unclear quotes
+    const aiSwitched = applyProjectType(aiOut.data, "event_portal", aiText);
+    assert.strictEqual(aiSwitched.mode, "ai");
+    assert.strictEqual(aiSwitched.projectType, "event_portal");
+    assert.strictEqual(aiSwitched.confirmed[0].quote, "Need an e-commerce store");
+    assert(aiSwitched.missing.some(m => /registration/i.test(m.topic)));
   });
 
   await test("extractGeminiJson ignores thought parts and handles markdown fences", () => {

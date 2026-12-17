@@ -11,6 +11,36 @@ const DEFAULT_MODEL = "gemini-2.5-flash";
 const DEFAULT_FALLBACK_MODEL = "gemini-2.5-flash-lite";
 const MODEL_CACHE_TTL_MS = 10 * 60 * 1000;
 
+const PROJECT_TYPE_IDS = [
+  "website_portfolio",
+  "ecommerce",
+  "mobile_app",
+  "management_system",
+  "event_portal",
+  "other"
+];
+const PRIORITY_LEVELS = ["Blocker", "Important", "Nice to have"];
+const PRIORITY_RANK = { "Blocker": 0, "Important": 1, "Nice to have": 2 };
+
+function normalizePriority(val, fallback = "Important") {
+  const raw = String(val || "").trim().toLowerCase();
+  if (raw === "blocker" || raw === "high" || raw === "critical") return "Blocker";
+  if (raw === "important" || raw === "medium") return "Important";
+  if (raw === "nice to have" || raw === "nice-to-have" || raw === "nice_to_have" || raw === "low") return "Nice to have";
+  return fallback;
+}
+
+function inferPriority(text, fallback = "Important") {
+  const s = String(text || "").toLowerCase();
+  if (/\b(budget|deadline|launch date|platform|target os|android|ios|payment|gateway|refund|catalog|products?|delivery|shipping|modules?|roles?|permissions?|registration|capability|scope)\b/.test(s)) {
+    return "Blocker";
+  }
+  if (/\b(seo|analytics|after launch|maintenance|support|training|warranty|multi[- ]branch|concurrent|offline|push notifications|success|kpi|measure)\b/.test(s)) {
+    return "Nice to have";
+  }
+  return fallback;
+}
+
 const ipWindows = new Map();
 let cachedModels = null;
 let cachedModelsAt = 0;
@@ -31,11 +61,15 @@ const SYSTEM_INSTRUCTION = [
   "  - \"quote\": Exact character-for-character substring copied verbatim from the request.",
   "  - \"why\": Short label (2-6 words) explaining why it is unclear.",
   "  - \"question\": Specific 1-line question the client can answer directly.",
-  "- \"missing\": Important scoping decisions not concretely answered anywhere in the request. Consider: Budget, Deadline, Platform, Target users, Content and assets, Hosting and ownership, Integrations, Success measure, Decision maker, Support after launch. Only omit a topic if the request already states a concrete answer.",
+  "  - \"priority\": One of \"Blocker\", \"Important\", or \"Nice to have\".",
+  "- \"projectType\": Classify the request as exactly one of: \"website_portfolio\" (website, landing page, portfolio), \"ecommerce\" (online store, cart, ordering/delivery, product catalog), \"mobile_app\" (Android/iOS app), \"management_system\" (internal tool, CRM/ERP, dashboard, inventory/admin modules), \"event_portal\" (event/fest/hackathon/conference registration & tickets), or \"other\".",
+  "- \"missing\": Important scoping decisions not concretely answered anywhere in the request, tailored to \"projectType\" (e.g. payments/catalog/delivery for ecommerce; modules/roles/permissions/import-export for management_system; target OS/store accounts/auth for mobile_app; registration rules/admin check-in/tickets for event_portal; page list/assets/SEO for website_portfolio), plus Budget, Deadline, Content, Hosting, Decision maker, and Support after launch when missing.",
   "  - \"topic\": Short topic name.",
   "  - \"question\": Specific 1-line question answerable by the client.",
+  "  - \"priority\": One of \"Blocker\", \"Important\", or \"Nice to have\".",
   "- \"deliverables\": Practical deliverables directly supported by confirmed scope plus essential scoping/handover items (written scope sign-off, testing on target devices, source code/handover). Do NOT list speculative deliverables for unclear/unconfirmed features (like AI features) or unchosen platforms (like App Store deployment when platform is missing).",
-  "- \"questions\": Risk-ranked list of specific 1-line questions for the client covering the unclear and missing gaps, ordered by how severely each gap blocks estimating or starting work (scope, budget, deadline, core platform/features first). Avoid duplicate questions.",
+  "- \"prioritizedQuestions\": Risk-ranked list of objects { \"question\": \"...\", \"priority\": \"Blocker\" | \"Important\" | \"Nice to have\" } ordered strictly by priority (all Blocker first, then Important, then Nice to have). Blocker = stops estimating or starting build (unclear scope, budget, deadline, platform, core payments/modules/roles). Important = architecture/design/content/hosting/decision maker. Nice to have = analytics/SEO/post-launch support.",
+  "- \"questions\": Exact matching string array of those sorted questions in the same order.",
   "",
   "STRICT GROUNDING:",
   "- Every \"quote\" in \"confirmed\" and \"unclear\" MUST appear verbatim in the client request with no paraphrasing or ellipses.",
@@ -45,6 +79,10 @@ const SYSTEM_INSTRUCTION = [
 const RESPONSE_SCHEMA = {
   type: "OBJECT",
   properties: {
+    projectType: {
+      type: "STRING",
+      enum: PROJECT_TYPE_IDS
+    },
     confirmed: {
       type: "ARRAY",
       items: {
@@ -63,7 +101,8 @@ const RESPONSE_SCHEMA = {
         properties: {
           quote: { type: "STRING" },
           why: { type: "STRING" },
-          question: { type: "STRING" }
+          question: { type: "STRING" },
+          priority: { type: "STRING", enum: PRIORITY_LEVELS }
         },
         required: ["quote", "why", "question"]
       }
@@ -74,7 +113,8 @@ const RESPONSE_SCHEMA = {
         type: "OBJECT",
         properties: {
           topic: { type: "STRING" },
-          question: { type: "STRING" }
+          question: { type: "STRING" },
+          priority: { type: "STRING", enum: PRIORITY_LEVELS }
         },
         required: ["topic", "question"]
       }
@@ -83,12 +123,23 @@ const RESPONSE_SCHEMA = {
       type: "ARRAY",
       items: { type: "STRING" }
     },
+    prioritizedQuestions: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          question: { type: "STRING" },
+          priority: { type: "STRING", enum: PRIORITY_LEVELS }
+        },
+        required: ["question", "priority"]
+      }
+    },
     questions: {
       type: "ARRAY",
       items: { type: "STRING" }
     }
   },
-  required: ["confirmed", "unclear", "missing", "deliverables", "questions"]
+  required: ["projectType", "confirmed", "unclear", "missing", "deliverables", "prioritizedQuestions", "questions"]
 };
 
 function normWs(str) {
@@ -175,7 +226,12 @@ function verifyAnalysis(raw, originalText) {
     const key = `${verifiedQuote}\0${why}`;
     if (!seenUnclear.has(key)) {
       seenUnclear.add(key);
-      unclear.push({ quote: verifiedQuote, why, question });
+      unclear.push({
+        quote: verifiedQuote,
+        why,
+        question,
+        priority: normalizePriority(item && item.priority, inferPriority(`${why} ${question}`, "Important"))
+      });
     }
   }
 
@@ -192,7 +248,11 @@ function verifyAnalysis(raw, originalText) {
     const key = topic.toLowerCase();
     if (!seenMissing.has(key)) {
       seenMissing.add(key);
-      missing.push({ topic, question });
+      missing.push({
+        topic,
+        question,
+        priority: normalizePriority(item && item.priority, inferPriority(`${topic} ${question}`, "Important"))
+      });
     }
   }
 
@@ -208,43 +268,61 @@ function verifyAnalysis(raw, originalText) {
     }
   }
 
-  const questions = [];
+  const prioritizedRaw = [];
   const seenQ = new Set();
-  for (const item of rawQuestions) {
-    const q = cleanText(item);
-    if (!q) continue;
-    const key = q.toLowerCase();
+  const addPrioritizedQ = (qText, priority) => {
+    const clean = cleanText(qText);
+    if (!clean) return;
+    const key = clean.toLowerCase();
     if (!seenQ.has(key)) {
       seenQ.add(key);
-      questions.push(q);
+      prioritizedRaw.push({
+        question: clean,
+        priority: normalizePriority(priority, inferPriority(clean, "Important"))
+      });
     }
+  };
+
+  const rawPrioritized = Array.isArray(raw.prioritizedQuestions) ? raw.prioritizedQuestions : [];
+  for (const item of rawPrioritized) {
+    if (item && typeof item === "object") {
+      addPrioritizedQ(item.question, item.priority);
+    }
+  }
+  for (const item of rawQuestions) {
+    if (item && typeof item === "object") {
+      addPrioritizedQ(item.question, item.priority);
+    } else {
+      addPrioritizedQ(item);
+    }
+  }
+  for (const u of unclear) {
+    addPrioritizedQ(u.question, u.priority);
+  }
+  for (const m of missing) {
+    addPrioritizedQ(m.question, m.priority);
   }
 
-  if (questions.length === 0) {
-    for (const u of unclear) {
-      const key = u.question.toLowerCase();
-      if (!seenQ.has(key)) {
-        seenQ.add(key);
-        questions.push(u.question);
-      }
-    }
-    for (const m of missing) {
-      const key = m.question.toLowerCase();
-      if (!seenQ.has(key)) {
-        seenQ.add(key);
-        questions.push(m.question);
-      }
-    }
-  }
+  const prioritizedQuestions = prioritizedRaw
+    .map((item, idx) => ({ ...item, idx }))
+    .sort((a, b) => (PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]) || (a.idx - b.idx))
+    .map(({ question, priority }) => ({ question, priority }));
+
+  const questions = prioritizedQuestions.map(q => q.question);
+  const rawType = cleanText(raw.projectType).toLowerCase();
+  const projectType = PROJECT_TYPE_IDS.includes(rawType) ? rawType : "other";
 
   return {
     ok: true,
     data: {
+      projectType,
+      detectedType: projectType,
       confirmed,
       unclear,
       missing,
       deliverables,
       questions,
+      prioritizedQuestions,
       mode: "ai"
     }
   };
@@ -683,6 +761,8 @@ handler._internal = {
   RATE_LIMIT_WINDOW_MS,
   DEFAULT_MODEL,
   DEFAULT_FALLBACK_MODEL,
+  PROJECT_TYPE_IDS,
+  PRIORITY_LEVELS,
   SYSTEM_INSTRUCTION,
   RESPONSE_SCHEMA,
   normWs,

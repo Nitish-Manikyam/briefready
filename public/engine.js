@@ -15,6 +15,81 @@
     s2: "I need a portfolio website for my photography work. It must have a gallery with at least 40 photos, a contact form that emails me, and an About page. I want it to look clean and professional, kind of like the sites on Squarespace. Launch before 15 January. I will send the photos next week."
   };
 
+  const PROJECT_TYPES = [
+    { id: "website_portfolio", label: "Website or portfolio" },
+    { id: "ecommerce", label: "E-commerce" },
+    { id: "mobile_app", label: "Mobile app" },
+    { id: "management_system", label: "Management system" },
+    { id: "event_portal", label: "Event or registration portal" },
+    { id: "other", label: "Other" }
+  ];
+
+  const PRIORITY_LEVELS = ["Blocker", "Important", "Nice to have"];
+  const PRIORITY_RANK = { "Blocker": 0, "Important": 1, "Nice to have": 2 };
+
+  function normalizePriority(val, fallback = "Important") {
+    const raw = String(val || "").trim().toLowerCase();
+    if (raw === "blocker" || raw === "high" || raw === "critical") return "Blocker";
+    if (raw === "important" || raw === "medium") return "Important";
+    if (raw === "nice to have" || raw === "nice-to-have" || raw === "nice_to_have" || raw === "low") return "Nice to have";
+    return fallback;
+  }
+
+  function inferQuestionPriority(text, fallback = "Important") {
+    const s = String(text || "").toLowerCase();
+    if (/\b(budget|deadline|launch date|platform|target os|android|ios|payment|gateway|refund|catalog|products?|delivery|shipping|modules?|roles?|permissions?|registration|capability|scope|what should|exact(?:ly)? what)\b/.test(s)) {
+      return "Blocker";
+    }
+    if (/\b(seo|analytics|after launch|maintenance|support|training|warranty|multi[- ]branch|concurrent|offline|push notifications|success|kpi|measure)\b/.test(s)) {
+      return "Nice to have";
+    }
+    return fallback;
+  }
+
+  function detectProjectType(text) {
+    const input = String(text || "");
+    if (!input.trim()) return "other";
+
+    const scores = {
+      event_portal: 0,
+      ecommerce: 0,
+      management_system: 0,
+      mobile_app: 0,
+      website_portfolio: 0
+    };
+
+    if (/\b(event\s+registration|tech\s+fest|hackathon|conference\s+(?:site|website|portal)|registration\s+(?:website|portal|system)|qr\s+ticket|event\s+portal)\b/i.test(input)) scores.event_portal += 5;
+    if (/\b(events?|fest|registrations?|rsvp|tickets?|attendees?|participants?|check[- ]?in)\b/i.test(input)) scores.event_portal += 2;
+
+    if (/\b(e-?commerce|online\s+store|online\s+shop|boutique\s+store|shopping\s+cart|product\s+management|order\s+food|food\s+delivery|grocery\s+delivery|sell\s+(?:products?|goods|items))\b/i.test(input)) scores.ecommerce += 5;
+    if (/\b(online\s+order(?:ing)?|orders?|cart|checkout|catalog|catalogue|delivery|shipping|inventory|storefront|merchandise)\b/i.test(input)) scores.ecommerce += 2;
+
+    if (/\b(management\s+system|admin\s+dashboard|b2b\s+dashboard|internal\s+(?:dashboard|tool|portal|system)|crm|erp|inventory\s+system|school\s+management|hospital\s+management|employee\s+management)\b/i.test(input)) scores.management_system += 5;
+    if (/\b(dashboard|modules?|roles?|permissions?|sales\s+reps?|csv|excel|export|leads?|records?|billing\s+system)\b/i.test(input)) scores.management_system += 2;
+
+    if (/\b(android\s+app|ios\s+app|iphone\s+app|mobile\s+app|react\s+native|flutter|play\s+store|app\s+store)\b/i.test(input)) scores.mobile_app += 5;
+    if (/\b(?:build|want|need|create|make|modern)\b[^.!?\n]{0,40}\bapp\b|\bapp\s+for\b/i.test(input)) scores.mobile_app += 3;
+
+    if (/\b(portfolio\s+(?:website|site)|landing\s+page|static\s+(?:html\s+)?site|company\s+(?:website|site)|brochure\s+site|gallery\s+site)\b/i.test(input)) scores.website_portfolio += 4;
+    if (/\b(website|web\s?site|portfolio|squarespace|webflow|wordpress|about\s+page|\d+[- ]page\s+(?:website|site))\b/i.test(input)) scores.website_portfolio += 2;
+
+    const order = ["event_portal", "mobile_app", "ecommerce", "management_system", "website_portfolio"];
+    let bestType = "other";
+    let bestScore = 0;
+    for (const id of order) {
+      if (scores[id] > bestScore) {
+        bestScore = scores[id];
+        bestType = id;
+      }
+    }
+    return bestScore > 0 ? bestType : "other";
+  }
+
+  function getProjectTypeLabel(id) {
+    const found = PROJECT_TYPES.find(t => t.id === id);
+    return found ? found.label : "Other";
+  }
+
   const VAGUE = [
     [/\b(nice|good|great|beautiful|modern|clean|simple|sleek|cool|premium|professional|attractive|catchy|stylish|aesthetic)\b/gi, "Subjective style word", terms => `What ${terms.length > 1 ? "do" : "does"} ${formatTerms(terms)} look like to you? Can you share 2–3 sites or apps you like?`],
     [/\b(fast|quick|quickly|smooth|responsive|scalable|robust|secure|reliable)\b/gi, "Quality with no target", terms => `How should we measure ${formatTerms(terms)}? Is there a target such as load time or number of users?`],
@@ -51,18 +126,114 @@
       .trim();
   }
 
-  const MISS = [
-    ["Budget", /(₹|\$|rs\.?\s?\d|inr|usd|\d+\s?k\b|budget of|budget is \d)/i, "What is the total budget, and is it fixed?"],
-    ["Deadline", /\b(\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\s+\d{1,2}|\d{4}-\d{2}-\d{2}|\d+\s+(?:week|month|day)s?|deadline\s*(?:is|:|=)\s*(?:\d|by\s+\d|in\s+\d|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\s+\d))/i, "What is the launch date, and is it fixed or flexible?"],
-    ["Platform", /\b(web|website|android|ios|iphone|mobile app|desktop|pwa|browser)\b/i, "Which platforms must it run on: web, Android, iOS?"],
-    ["Target users", /\b(customers?|users?|audience|students?|visitors?|clients?|staff|admins?|members?|patients?)\b/i, "Who will use this, and roughly how many people?"],
-    ["Content and assets", /\b(logo|content|copy|text|photos?|images?|branding|brand|videos?)\b/i, "Who provides the logo, text and images, and when?"],
-    ["Hosting and ownership", /\b(host|hosting|domain|server|cloud|aws|vercel|source code|ownership)\b/i, "Who pays for hosting and the domain, and who owns the source code?"],
-    ["Integrations", /\b(payment|stripe|razorpay|upi|paypal|api|login|sign[- ]?in|google|whatsapp|email|sms|crm)\b/i, "Which outside services (payments, login, email) must connect?"],
-    ["Success measure", /\b(goal|success|kpi|target|increase|reduce|\d+\s?%)\b/i, "What result would tell you this project worked?"],
-    ["Decision maker", /\b(approve|approval|sign[- ]?off|decision|owner|stakeholder|manager)\b/i, "Who gives the final approval on each stage?"],
-    ["Support after launch", /\b(maintenance|support|updates?|warranty|training)\b/i, "What support is expected after launch, and for how long?"]
+  const UNCLEAR_PRIORITY = {
+    "Subjective style word": "Important",
+    "Quality with no target": "Important",
+    "Usability left undefined": "Important",
+    "Budget is not a number": "Blocker",
+    "Timing is not a date": "Blocker",
+    "Refers to another product": "Blocker",
+    "Capability not defined": "Blocker",
+    "Vague quantity or scope": "Blocker",
+    "Hedged or undecided": "Blocker"
+  };
+
+  const CORE_MISS = [
+    ["Budget", /(₹|\$|rs\.?\s?\d|inr|usd|\d+\s?k\b|budget of|budget is \d)/i, "What is the total budget, and is it fixed?", "Blocker"],
+    ["Deadline", /\b(\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\s+\d{1,2}|\d{4}-\d{2}-\d{2}|\d+\s+(?:week|month|day)s?|deadline\s*(?:is|:|=)\s*(?:\d|by\s+\d|in\s+\d|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\s+\d))/i, "What is the launch date, and is it fixed or flexible?", "Blocker"],
+    ["Platform", /\b(web|website|android|ios|iphone|mobile app|desktop|pwa|browser)\b/i, "Which platforms must it run on: web, Android, iOS?", "Blocker"],
+    ["Target users", /\b(customers?|users?|audience|students?|visitors?|clients?|staff|admins?|members?|patients?)\b/i, "Who will use this, and roughly how many people?", "Important"],
+    ["Content and assets", /\b(logo|content|copy|text|photos?|images?|branding|brand|videos?)\b/i, "Who provides the logo, text and images, and when?", "Important"],
+    ["Hosting and ownership", /\b(host|hosting|domain|server|cloud|aws|vercel|netlify|source code|ownership)\b/i, "Who pays for hosting and the domain, and who owns the source code?", "Important"],
+    ["Integrations", /\b(payment|stripe|razorpay|upi|paypal|api|login|sign[- ]?in|google|whatsapp|email|sms|crm)\b/i, "Which outside services (payments, login, email) must connect?", "Important"],
+    ["Decision maker", /\b(approve|approval|sign[- ]?off|decision|owner|stakeholder|manager)\b/i, "Who gives the final approval on each stage?", "Important"],
+    ["Success measure", /\b(goal|success|kpi|target|increase|reduce|\d+\s?%)\b/i, "What result would tell you this project worked?", "Nice to have"],
+    ["Support after launch", /\b(maintenance|support|updates?|warranty|training)\b/i, "What support is expected after launch, and for how long?", "Nice to have"]
   ];
+
+  const TYPE_MISS = {
+    website_portfolio: [
+      ["Page structure and sections", /\b(\d+[- ]pages?|home\s+page|about\s+page|services?\s+page|pricing\s+page|contact\s+page|gallery|landing\s+page|sections?)\b/i, "Which exact pages or sections are needed (for example Home, About, Services, Contact)?", "Important"],
+      ["SEO and visitor analytics", /\b(seo|meta\s+tags|analytics|search\s+console|google\s+analytics)\b/i, "Do you need SEO basics or visitor analytics set up?", "Nice to have"]
+    ],
+    ecommerce: [
+      ["Payments and refunds", /\b(upi|razorpay|stripe|paypal|cash\s+on\s+delivery|cod|payment\s+gateway|refunds?)\b/i, "Which payment methods or gateway must connect, and how are refunds handled?", "Blocker"],
+      ["Product management and catalog", /\b(product\s+(?:management|upload|catalog|catalogue|variants?)|inventory|stock\s+tracking|\d+\s+products?)\b/i, "How many products are there, who uploads them, and are variants or stock tracking needed?", "Blocker"],
+      ["Delivery, shipping, or pickup", /\b(delivery|shipping|pickup|dispatch|service\s+area|pin\s?code|tracking\s+rules?)\b/i, "How do delivery, shipping fees, service zones, or order tracking work?", "Blocker"],
+      ["Invoices and return policies", /\b(invoice|gst|tax|return\s+policy|privacy\s+policy)\b/i, "Do orders need tax/GST invoices or return and privacy policy pages?", "Nice to have"]
+    ],
+    mobile_app: [
+      ["Target OS (Android / iOS)", /\b(android|ios|iphone|ipad|both\s+platforms?)\b/i, "Should this mobile app run on Android, iOS, or both?", "Blocker"],
+      ["App store publishing accounts", /\b(play\s+store|google\s+play|apple\s+developer|app\s+store\s+account)\b/i, "Will the app publish under your own Google Play / Apple Developer accounts?", "Important"],
+      ["User authentication", /\b(login|sign[- ]?in|otp|google\s+login|guest\s+mode|accounts?)\b/i, "Do users need accounts/login (phone OTP, email, Google) or guest access?", "Important"],
+      ["Offline mode and push notifications", /\b(offline|push\s+notifications?|fcm)\b/i, "Does the app need offline support or push notifications?", "Nice to have"]
+    ],
+    management_system: [
+      ["Core modules and workflows", /\b(attendance|billing|payroll|inventory|leads?\s+workflow|modules?\s*:)\b/i, "Which exact modules and daily workflows must be built in phase 1?", "Blocker"],
+      ["User roles and permissions", /\b(roles?|permissions?|rbac|access\s+control|admin\s+and\s+staff|manager\s+role)\b/i, "Which user roles exist (e.g. admin, staff, manager) and what can each role do?", "Blocker"],
+      ["Data import, export, and audit logs", /\b(csv|excel|import|export|audit\s+log|backup)\b/i, "Do you need CSV/Excel import or export, backups, or activity audit logs?", "Important"],
+      ["Scale and concurrent users", /\b(\d+\s+(?:staff|reps?|users?|branches|records))\b/i, "Roughly how many staff users and records must the system support?", "Nice to have"]
+    ],
+    event_portal: [
+      ["Registration rules and team limits", /\b(team\s+size|individual|free\s+or\s+paid|entry\s+fee|eligibility|registration\s+fields?)\b/i, "Who can register (individuals or teams, free or paid), and what registration fields are required?", "Blocker"],
+      ["Organizer admin and check-in", /\b(admin\s+(?:panel|dashboard)|check[- ]?in|scan(?:ning)?|approval|organizer)\b/i, "What organizer admin features are needed (approvals, CSV export, venue QR check-in)?", "Important"],
+      ["Tickets and confirmations", /\b(qr\s+ticket|confirmation\s+email|sms|email\s+ticket|e-?ticket)\b/i, "Should registrants receive automated email/SMS confirmations or QR passes?", "Important"],
+      ["Capacity and peak load", /\b(\d+\s+(?:students?|participants?|attendees?|seats?))\b/i, "How many total registrations are expected, and is there a capacity limit?", "Nice to have"]
+    ],
+    other: [
+      ["Core scope and workflow", /\b(workflow|pages?|screens?|api|integration|deliverable|features?)\b/i, "What is the main workflow or problem this software must handle end to end?", "Blocker"]
+    ]
+  };
+
+  const ALL_TYPE_SPECIFIC_TOPICS = new Set(
+    Object.values(TYPE_MISS).flat().map(entry => entry[0].toLowerCase())
+  );
+
+  const MISS = CORE_MISS.map(([topic, re, question]) => [topic, re, question]);
+
+  function getMissingChecklist(text, projectType) {
+    const type = PROJECT_TYPES.some(t => t.id === projectType) ? projectType : detectProjectType(text);
+    const input = String(text || "");
+    const typeItems = TYPE_MISS[type] || TYPE_MISS.other;
+    const seenTopics = new Set();
+    const result = [];
+
+    const addIfMissing = ([topic, re, question, priority]) => {
+      const key = topic.toLowerCase();
+      if (seenTopics.has(key)) return;
+      if (type === "website_portfolio" && topic === "Platform" && /\b(website|web\s?site|static\s+(?:html\s+)?site|landing\s+page)\b/i.test(input)) return;
+      if (type === "mobile_app" && topic === "Platform") return;
+      if (type === "ecommerce" && topic === "Integrations" && seenTopics.has("payments and refunds")) return;
+      if (!re.test(input)) {
+        seenTopics.add(key);
+        result.push({ topic, question, priority: normalizePriority(priority, "Important") });
+      }
+    };
+
+    typeItems.forEach(addIfMissing);
+    CORE_MISS.forEach(addIfMissing);
+    return result;
+  }
+
+  function sortPrioritizedQuestions(items) {
+    const list = Array.isArray(items) ? items : [];
+    return [...list]
+      .map((item, idx) => {
+        if (typeof item === "string") {
+          const clean = item.trim();
+          return { question: clean, priority: inferQuestionPriority(clean, "Important"), idx };
+        }
+        const q = String((item && item.question) || "").trim();
+        return {
+          question: q,
+          priority: normalizePriority(item && item.priority, inferQuestionPriority(q, "Important")),
+          idx
+        };
+      })
+      .filter(x => x.question)
+      .sort((a, b) => (PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]) || (a.idx - b.idx))
+      .map(({ question, priority }) => ({ question, priority }));
+  }
 
   const DELIV = [
     [/\b(website|site|portfolio|landing)\b/i, ["Page structure and sitemap", "Responsive design for phone, tablet and desktop", "Live site on the agreed domain"]],
@@ -347,19 +518,27 @@
     return parts.length > 0 ? parts : [clean];
   }
 
-  function analyse(text) {
+  function analyse(text, opts = {}) {
     const input = String(text || "");
+    const detectedType = detectProjectType(input);
+    const projectType = opts && PROJECT_TYPES.some(t => t.id === opts.projectType)
+      ? opts.projectType
+      : detectedType;
+
     const confirmed = [];
     const unclear = [];
-    const missing = [];
-    const groupedQuestions = [];
+    const prioritizedRaw = [];
     const seenQuestions = new Set();
 
-    const addQuestion = q => {
-      const key = String(q || "").trim().toLowerCase();
+    const addQuestion = (q, priority) => {
+      const clean = String(q || "").trim();
+      const key = clean.toLowerCase();
       if (key && !seenQuestions.has(key)) {
         seenQuestions.add(key);
-        groupedQuestions.push(q.trim());
+        prioritizedRaw.push({
+          question: clean,
+          priority: normalizePriority(priority, inferQuestionPriority(clean, "Important"))
+        });
       }
     };
 
@@ -376,10 +555,12 @@
           if (matchedRanges.some(r => start < r.end && end > r.start)) continue;
           matchedRanges.push({ start, end });
           const term = m[0].trim();
+          const priority = UNCLEAR_PRIORITY[why] || "Important";
           sentenceUnclear.push({
             index: start,
             quote: term,
             why,
+            priority,
             askFn: ask,
             question: ask([term])
           });
@@ -389,15 +570,15 @@
       sentenceUnclear.sort((a, b) => a.index - b.index);
       const byCategory = new Map();
       for (const u of sentenceUnclear) {
-        unclear.push({ quote: u.quote, why: u.why, question: u.question });
+        unclear.push({ quote: u.quote, why: u.why, question: u.question, priority: u.priority });
         if (!byCategory.has(u.why)) {
-          byCategory.set(u.why, { askFn: u.askFn, terms: [] });
+          byCategory.set(u.why, { askFn: u.askFn, priority: u.priority, terms: [] });
         }
         byCategory.get(u.why).terms.push(u.quote);
       }
 
       for (const group of byCategory.values()) {
-        addQuestion(group.askFn(group.terms));
+        addQuestion(group.askFn(group.terms), group.priority);
       }
 
       if (sentenceUnclear.length === 0) {
@@ -433,39 +614,133 @@
     const hasBudgetUnclear = unclear.some(u => u.why === "Budget is not a number");
     const hasTimingUnclear = unclear.some(u => u.why === "Timing is not a date");
 
-    MISS.forEach(([topic, re, question]) => {
-      if (!re.test(input)) {
-        missing.push({ topic, question });
-        if (topic === "Budget" && hasBudgetUnclear) return;
-        if (topic === "Deadline" && hasTimingUnclear) return;
-        addQuestion(question);
-      }
+    const missing = getMissingChecklist(input, projectType);
+    missing.forEach(({ topic, question, priority }) => {
+      if (topic === "Budget" && hasBudgetUnclear) return;
+      if (topic === "Deadline" && hasTimingUnclear) return;
+      addQuestion(question, priority);
     });
 
+    const prioritizedQuestions = sortPrioritizedQuestions(prioritizedRaw);
     const deliv = buildDeliverables(confirmed, unclear, missing, []);
 
     return {
+      projectType,
+      detectedType,
       confirmed,
       unclear,
       missing,
       deliverables: deliv.confirmedChecklist.map(d => d.text),
-      questions: groupedQuestions,
+      questions: prioritizedQuestions.map(q => q.question),
+      prioritizedQuestions,
       mode: "rules"
+    };
+  }
+
+  function applyProjectType(analysis, newType, originalText) {
+    if (!analysis || typeof analysis !== "object") return analyse(originalText, { projectType: newType });
+    const targetType = PROJECT_TYPES.some(t => t.id === newType) ? newType : (analysis.detectedType || "other");
+    if (analysis.mode === "rules") {
+      const updated = analyse(originalText, { projectType: targetType });
+      updated.detectedType = analysis.detectedType || updated.detectedType;
+      return updated;
+    }
+
+    const typeMissing = getMissingChecklist(originalText, targetType);
+    const existingMissing = Array.isArray(analysis.missing) ? analysis.missing : [];
+    const mergedMissing = [];
+    const seenTopic = new Set();
+
+    // Keep AI missing items unless they belong exclusively to a different project type checklist.
+    for (const m of existingMissing) {
+      if (!m || !m.topic) continue;
+      const lower = m.topic.toLowerCase();
+      const targetTopics = new Set((TYPE_MISS[targetType] || []).map(x => x[0].toLowerCase()));
+      if (ALL_TYPE_SPECIFIC_TOPICS.has(lower) && !targetTopics.has(lower)) continue;
+      if (targetType === "website_portfolio" && lower === "platform" && /\b(website|web\s?site|static\s+(?:html\s+)?site|landing\s+page)\b/i.test(String(originalText || ""))) continue;
+      if (targetType === "mobile_app" && lower === "platform") continue;
+      if (!seenTopic.has(lower)) {
+        seenTopic.add(lower);
+        mergedMissing.push({
+          topic: m.topic,
+          question: m.question,
+          priority: normalizePriority(m.priority, inferQuestionPriority(m.topic + " " + m.question, "Important"))
+        });
+      }
+    }
+
+    for (const tm of typeMissing) {
+      const lower = tm.topic.toLowerCase();
+      if (!seenTopic.has(lower)) {
+        seenTopic.add(lower);
+        mergedMissing.push(tm);
+      }
+    }
+
+    const seenQ = new Set();
+    const rawQuestions = [];
+    const pushQ = (q, priority) => {
+      const clean = String(q || "").trim();
+      const k = clean.toLowerCase();
+      if (k && !seenQ.has(k)) {
+        seenQ.add(k);
+        rawQuestions.push({ question: clean, priority: normalizePriority(priority, inferQuestionPriority(clean)) });
+      }
+    };
+
+    for (const u of analysis.unclear || []) {
+      if (u && u.question) pushQ(u.question, u.priority || UNCLEAR_PRIORITY[u.why] || "Important");
+    }
+    for (const m of mergedMissing) {
+      pushQ(m.question, m.priority);
+    }
+    for (const pq of analysis.prioritizedQuestions || []) {
+      if (pq && pq.question) {
+        const lowerQ = pq.question.toLowerCase();
+        // Keep AI unclear/custom questions while letting removed old-type missing questions drop.
+        const fromRemovedMissing = existingMissing.some(em =>
+          em && em.question && em.question.toLowerCase() === lowerQ &&
+          !mergedMissing.some(mm => mm.topic.toLowerCase() === String(em.topic || "").toLowerCase())
+        );
+        if (!fromRemovedMissing) pushQ(pq.question, pq.priority);
+      }
+    }
+
+    const prioritizedQuestions = sortPrioritizedQuestions(rawQuestions);
+    return {
+      ...analysis,
+      detectedType: analysis.detectedType || detectProjectType(originalText),
+      projectType: targetType,
+      missing: mergedMissing,
+      prioritizedQuestions,
+      questions: prioritizedQuestions.map(q => q.question)
     };
   }
 
   return {
     SAMPLES,
+    PROJECT_TYPES,
+    PRIORITY_LEVELS,
+    PRIORITY_RANK,
     VAGUE,
     REQV,
     RESPV,
     CONCRETE_DETAIL,
     HEDGED,
     MISS,
+    CORE_MISS,
+    TYPE_MISS,
     DELIV,
     CONFIRMED_DELIV,
     GEN,
     DRAFT_BRIEF_FIELDS,
+    detectProjectType,
+    getProjectTypeLabel,
+    normalizePriority,
+    inferQuestionPriority,
+    getMissingChecklist,
+    sortPrioritizedQuestions,
+    applyProjectType,
     buildDraftBrief,
     buildDeliverables,
     split,
