@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node scripts/dev-server.js",
     "test": "node tests/unit.js",
-    "eval": "node tests/run.js"
+    "eval": "node tests/run.js",
+    "score:real": "node tests/score-real.js"
   }
 }

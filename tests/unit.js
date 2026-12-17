@@ -21,6 +21,12 @@ const {
 } = require("../public/engine");
 const analyzeHandler = require("../api/analyze");
 const { createAppServer } = require("../scripts/dev-server");
+const {
+  isTodoEntry,
+  scorePrediction,
+  summarizeScores,
+  evaluateCases
+} = require("./score-real");
 
 const {
   PROJECT_TYPE_IDS,
@@ -1230,6 +1236,151 @@ async function main() {
         if (prevKey === undefined) delete process.env.GEMINI_API_KEY;
         else process.env.GEMINI_API_KEY = prevKey;
       }
+    });
+
+    await test("Improvement 3 evaluation harness skips [TODO] placeholders and scores grounding, false confirmations, and gap recall", async () => {
+      const templatePath = path.join(__dirname, "real-requests.json");
+      const templateRaw = JSON.parse(fs.readFileSync(templatePath, "utf8"));
+      assert(Array.isArray(templateRaw.requests) && templateRaw.requests.length >= 1);
+      assert.strictEqual(isTodoEntry(templateRaw.requests[0]), true, "Template entry must remain marked as [TODO]");
+
+      const todoRun = await evaluateCases(templateRaw.requests, { mode: "rules" });
+      assert.strictEqual(todoRun.readyCount, 0, "Should skip [TODO] entries and not score placeholder text");
+      assert.strictEqual(todoRun.skippedTodoCount, templateRaw.requests.length);
+
+      const sampleReqText = "We need a 4-page clinic website with online appointment booking and a modern design. Maybe finish ASAP.";
+      const expected = {
+        confirmedDetails: [
+          { label: "4-page clinic website", keywords: ["4-page", "clinic website"] },
+          { label: "appointment booking", keywords: ["appointment booking", "booking"] }
+        ],
+        vagueOrHedged: ["modern", "maybe", "ASAP"],
+        unclearGaps: ["modern", "ASAP"],
+        missingGaps: [
+          { topic: "Budget", keywords: ["budget", "price"] },
+          { topic: "Content ownership", keywords: ["content", "copy", "photos"] }
+        ]
+      };
+
+      const fakeOutput = {
+        projectType: "website_portfolio",
+        confirmed: [
+          { text: "4-page clinic website", quote: "4-page clinic website" },
+          { text: "Modern design look", quote: "modern design" },
+          { text: "Hallucinated item", quote: "nonexistent phrase in text" }
+        ],
+        unclear: [
+          { quote: "ASAP", why: "Unbounded urgency", question: "What exact launch date do you need?" },
+          { quote: "clinic", why: "Unlabeled extra check", question: "What type of clinic?" }
+        ],
+        missing: [
+          { topic: "Budget", question: "What is your budget range?" },
+          { topic: "Domain hosting", question: "Who owns hosting?" }
+        ]
+      };
+
+      const scored = scorePrediction(fakeOutput, expected, sampleReqText);
+      assert.strictEqual(scored.confirmedTotal, 3);
+      assert.strictEqual(scored.verbatimConfirmed, 2, "Only quotes appearing in originalText should count as verbatim");
+      assert.strictEqual(scored.expectedConfirmedTotal, 2);
+      assert.strictEqual(scored.matchedConfirmed, 1, "Should match 4-page clinic website but not missing appointment booking");
+      assert.strictEqual(scored.falseConfirmationCount, 1, "Placing 'modern design' in Confirmed must count as a vague false confirmation");
+      assert.strictEqual(scored.expectedUnclearTotal, 2);
+      assert.strictEqual(scored.matchedUnclear, 1, "Should detect ASAP unclear match");
+      assert.strictEqual(scored.expectedMissingTotal, 2);
+      assert.strictEqual(scored.matchedMissing, 1, "Should detect Budget missing match");
+      assert.strictEqual(scored.unlabeledUnclear, 1);
+      assert.strictEqual(scored.unlabeledMissing, 1);
+      assert.strictEqual(scored.extraUnlabeledGaps, 2);
+
+      const summary = summarizeScores([
+        { id: "c1", label: "Fixture 1", score: scored },
+        {
+          id: "c2",
+          label: "Fixture 2",
+          score: scorePrediction(
+            {
+              projectType: "website_portfolio",
+              confirmed: [{ text: "4-page clinic website", quote: "4-page clinic website" }],
+              unclear: [],
+              missing: [{ topic: "Budget", question: "Budget?" }]
+            },
+            expected,
+            sampleReqText
+          )
+        }
+      ]);
+      assert.strictEqual(summary.caseCount, 2);
+      assert.strictEqual(summary.verbatimConfirmed, 3);
+      assert.strictEqual(summary.confirmedTotal, 4);
+      assert.strictEqual(summary.verbatimRate, "75%");
+      assert.strictEqual(summary.falseConfirmations, 1);
+
+      const evalCasesList = [
+        templateRaw.requests[0],
+        {
+          id: "mock-real-1",
+          label: "Clinic site mock",
+          text: sampleReqText,
+          expected
+        },
+        {
+          id: "mock-real-2",
+          label: "Fallback case mock",
+          text: "Need an e-commerce store with 10 products and Razorpay checkout by 20 January.",
+          expected: {
+            confirmedDetails: [{ label: "Razorpay checkout", keywords: ["razorpay"] }],
+            vagueOrHedged: [],
+            unclearGaps: [],
+            missingGaps: [{ topic: "Budget", keywords: ["budget"] }]
+          }
+        }
+      ];
+
+      let callNum = 0;
+      const bothReport = await evaluateCases(evalCasesList, {
+        mode: "both",
+        delayMs: 0,
+        aiFetcher: async (_url, text) => {
+          callNum++;
+          if (callNum === 1) {
+            return {
+              ok: true,
+              reason: null,
+              data: {
+                projectType: "website_portfolio",
+                confirmed: [
+                  { text: "4-page clinic website", quote: "4-page clinic website" },
+                  { text: "Online appointment booking", quote: "online appointment booking" }
+                ],
+                unclear: [
+                  { quote: "modern design", why: "Subjective", question: "Share 2 reference sites?" },
+                  { quote: "ASAP", why: "No date", question: "Target launch date?" }
+                ],
+                missing: [
+                  { topic: "Budget", question: "What is your budget?" },
+                  { topic: "Content provided by", question: "Who supplies copy and photos?" }
+                ],
+                mode: "ai"
+              }
+            };
+          }
+          assert(text.includes("Razorpay"));
+          return { ok: false, reason: "not_configured", data: null };
+        }
+      });
+
+      assert.strictEqual(bothReport.readyCount, 2);
+      assert.strictEqual(bothReport.skippedTodoCount, 1);
+      assert.strictEqual(bothReport.rulesRows.length, 2);
+      assert.strictEqual(bothReport.aiRows.length, 2);
+      assert.strictEqual(bothReport.aiRows[0].mode, "ai");
+      assert.strictEqual(bothReport.aiRows[0].score.matchedConfirmed, 2);
+      assert.strictEqual(bothReport.aiRows[0].score.matchedUnclear, 2);
+      assert.strictEqual(bothReport.aiRows[0].score.matchedMissing, 2);
+      assert.strictEqual(bothReport.aiRows[0].score.falseConfirmationCount, 0);
+      assert.strictEqual(bothReport.aiRows[1].mode, "fallback (not_configured)");
+      assert.strictEqual(bothReport.aiSummary.verbatimConfirmed >= 3, true);
     });
   } finally {
     await new Promise(resolve => server.close(resolve));
