@@ -522,6 +522,19 @@ async function main() {
     const postResolveBrief = Object.fromEntries(buildDraftBrief(resolved.confirmed).map(f => [f.label, f.value]));
     assert(postResolveBrief["Budget"].includes("20,000"));
     assert(postResolveBrief["Deadline"].includes("28 December"));
+
+    // 3. Built-in Try conflict example (SAMPLES.s2 + REPLY_SAMPLES.conflict): resolving one with reply and one with original preserves BOTH
+    const builtInConflict = recheckWithReply(SAMPLES.s2, REPLY_SAMPLES.conflict);
+    assert.strictEqual(builtInConflict.contradictions.length, 2, "Should flag separate photo count and deadline conflicts");
+    const photoC = builtInConflict.contradictions.find(c => /photo/i.test(c.topic));
+    const dateC = builtInConflict.contradictions.find(c => c.topic === "Deadline");
+    assert(photoC && dateC && photoC.replyQuote !== dateC.replyQuote, "Clauses must split cleanly so conflicts don't share replyQuote");
+    let resolvedBuiltIn = resolveContradiction(builtInConflict, dateC.id, "reply");
+    resolvedBuiltIn = resolveContradiction(resolvedBuiltIn, photoC.id, "original");
+    const builtInBrief = Object.fromEntries(buildDraftBrief(resolvedBuiltIn.confirmed).map(f => [f.label, f.value]));
+    assert(builtInBrief["Deadline"].includes("25 January"), "Deadline choice must stay preserved when resolving photo count conflict");
+    assert(builtInBrief["Pages or scope"].includes("40 photos"), "Photo count choice must stay preserved");
+    assert(!builtInBrief["Pages or scope"].includes("and an About page"), "Comma-and clause should read cleanly without leading 'and'");
   });
 
   await test("Improvement 1 (AI verifier & API): verifies reply quotes strictly against reply, drops hallucinated reply quotes, verifies contradictions on both sides, and wraps reply injection", () => {
@@ -1182,6 +1195,36 @@ async function main() {
         assert(!res.json.confirmed.some(c => /uptime SLA/i.test(c.quote)), "Hallucinated reply quote must be dropped");
         assert.strictEqual(res.json.unclear.length, 1, "Unanswered unclear item must stay open");
         assert.strictEqual(res.json.questions[0], "What is the launch date?");
+
+        // Step 4 Reliability: bad inputs (6000-char single line, emoji-only, Devanagari) + 15-request concurrency burst
+        const longSingle = "Need an e-commerce website with UPI and cart and ".repeat(115).slice(0, 6000);
+        const tStart = Date.now();
+        const longAnalysed = analyse(longSingle);
+        assert(Date.now() - tStart < 500, "6000-char single line must finish quickly");
+        assert(longAnalysed.confirmed.length > 0 && longSingle.includes(longAnalysed.confirmed[0].quote));
+
+        const emojiOut = analyse("🚀🔥🎉✨💯👍👌🎈🎂🎊🍕🍔🌮🧁🍩");
+        assert.strictEqual(emojiOut.confirmed.length, 0);
+        assert(emojiOut.missing.length > 0);
+
+        const devanagariOut = analyse("हमें अपनी दुकान के लिए एक वेबसाइट चाहिए जिसमें ऑनलाइन ऑर्डर और भुगतान हो।");
+        assert.strictEqual(devanagariOut.confirmed.length, 0);
+
+        ipWindows.clear();
+        const burst = await Promise.all(
+          Array.from({ length: 15 }, () =>
+            request(server, "POST", "/api/analyze", { text: orig }, { "x-forwarded-for": "203.0.113.99" })
+          )
+        );
+        const okBurst = burst.filter(r => r.status === 200);
+        const limitedBurst = burst.filter(r => r.status === 429);
+        assert.strictEqual(okBurst.length, 10, "First 10 concurrent burst requests should succeed");
+        assert.strictEqual(limitedBurst.length, 5, "Remaining 5 burst requests must return 429 cleanly");
+        for (const r of limitedBurst) {
+          assert.strictEqual(r.json.error, "ai_unavailable");
+          assert.strictEqual(r.json.reason, "rate_limited");
+          assert(Number.isFinite(r.json.retryAfterSec) && r.json.retryAfterSec >= 1);
+        }
       } finally {
         global.fetch = prevFetch;
         if (prevKey === undefined) delete process.env.GEMINI_API_KEY;

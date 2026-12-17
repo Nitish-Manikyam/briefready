@@ -739,7 +739,7 @@
     const clean = String(sentence || "").trim();
     if (!clean) return [];
     const parts = clean
-      .split(/\s*[,;]\s+|\s+and\s+(?=(?:also\s+|launch\b|deadline\b|budget\b|host(?:ed|ing)?\b|include\b|revisions?\b|client\b|we\b|i\b|android\b|ios\b|payments?\b|delivery\b))/i)
+      .split(/\s*,\s+(?:and\s+)?|\s*;\s+|\s+and\s+(?=(?:also\s+|move\b|push\b|change\b|update\b|set\b|launch\b|deadline\b|budget\b|host(?:ed|ing)?\b|include\b|revisions?\b|client\b|we\b|i\b|android\b|ios\b|payments?\b|delivery\b))/i)
       .map(p => p.trim())
       .filter(p => p.length > 3);
     return parts.length > 0 ? parts : [clean];
@@ -1074,8 +1074,15 @@
     const rejectedQuote = useReply ? target.originalQuote : target.replyQuote;
     const chosenSource = useReply ? "reply" : "original";
 
+    const rejectedChosenElsewhere = contradictions.some(c2 =>
+      c2.id !== cid &&
+      c2.resolution !== "unresolved" &&
+      ((c2.resolution === "resolved_reply" && c2.replyQuote === rejectedQuote) ||
+        (c2.resolution === "resolved_original" && c2.originalQuote === rejectedQuote))
+    );
+
     const confirmed = (analysis.confirmed || [])
-      .filter(item => item && item.quote !== rejectedQuote && item.quote !== chosenQuote);
+      .filter(item => item && item.quote !== chosenQuote && (rejectedChosenElsewhere || item.quote !== rejectedQuote));
     confirmed.push({ text: chosenText, quote: chosenQuote, source: chosenSource });
 
     const targetTopicLower = String(target.topic || "").toLowerCase();
