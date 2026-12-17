@@ -20,7 +20,7 @@
     [/\b(fast|quick|quickly|smooth|responsive|scalable|robust|secure|reliable)\b/gi, "Quality with no target", terms => `How should we measure ${formatTerms(terms)}? Is there a target such as load time or number of users?`],
     [/\b(user[- ]friendly|intuitive|easy to use|easy|seamless)\b/gi, "Usability left undefined", terms => `Who are the users, and what must they be able to do easily when they say ${formatTerms(terms)}?`],
     [/\bbudget(?:\s+is)?\s+(?:flexible|negotiable|open|tight|low|limited|not a big problem)\b|\b(cheap|affordable|low[- ]cost|reasonable(?:\s+budget)?|expensive|not a big problem|budget[- ]friendly|rough cost)\b/gi, "Budget is not a number", terms => `What is the budget range, in a number, behind ${formatTerms(terms)}?`],
-    [/\b(asap|soon|urgent|urgently|whenever|eventually|flexible|shortly|this\s+(?:week|month|year)|next\s+(?:week|month|year|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|by\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|(?:the\s+)?end\s+of\s+(?:the\s+)?(?:week|month)|eow|eom)|in\s+a\s+(?:few|couple(?:\s+of)?)\s+(?:days?|weeks?|months?)|before\s+the\s+[a-z]+(?:\s+season)?)\b/gi, "Timing is not a date", terms => `What is the exact deadline behind ${formatTerms(terms)}, and what happens if it is missed?`],
+    [/\b(asap|soon|urgent|urgently|whenever|eventually|shortly|(?:timing|timeline|deadline|launch|schedule|date|delivery)\s+(?:is\s+)?flexible|flexible\s+(?:timing|timeline|deadline|launch|schedule|date)|no\s+deadline(?:\s+yet)?|deadline\s+(?:is\s+|are\s+)?(?:not\s+(?:set|decided|fixed|clear|known)|tbd|to be decided|open)|this\s+(?:week|month|year)|next\s+(?:week|month|year|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|by\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|(?:the\s+)?end\s+of\s+(?:the\s+)?(?:week|month)|eow|eom)|in\s+a\s+(?:few|couple(?:\s+of)?)\s+(?:days?|weeks?|months?)|before\s+the\s+[a-z]+(?:\s+season)?)\b/gi, "Timing is not a date", terms => `What is the exact deadline behind ${formatTerms(terms)}, and what happens if it is missed?`],
     [/(?:\b(?:kind of|sort of)\s+)?\b(?:like|similar to|inspired by)\s+(?:the\s+)?sites?\s+on\s+[A-Z]\w+|(?:\b(?:kind of|sort of)\s+)?\b(?:like|similar to|inspired by)\s+[A-Z][\w.]*|\bsites?\s+on\s+[A-Z]\w+/g, "Refers to another product", terms => `Which parts of ${formatTerms(terms)} do you want copied, and which should be different?`],
     [/\b(some|a few|several|many|lots of|various)\s+(?:ai\s+)?(?:features?|items?|pages?|things?|stuff|options?)\b|\b(ai|smart|intelligent|advanced|latest|innovative|cutting[- ]edge)\b/gi, "Capability not defined", terms => `What should ${formatTerms(terms)} actually do, in one concrete example?`],
     [/\b(some|a few|several|many|lots of|various|etc\.?|and so on|stuff|things|features)\b/gi, "Vague quantity or scope", terms => `Can you list exactly what ${formatTerms(terms)} covers?`],
@@ -38,12 +38,22 @@
   const RESPV = /\b(provide|provides|provided|providing|supply|supplies|supplied|supplying|responsible|handles?|handling|owns?|owning|approves?|approving|gives?\s+(?:final\s+)?approval|manages?|managing|writes?|writing|delivers?|delivering|hosts?|hosting|maintains?|maintaining|sets?\s+up)\b/i;
 
   // Concrete feature/integration/numeric signals so mixed sentences still preserve stated facts.
-  const CONCRETE_DETAIL = /\b(book|booking|appointment|slots?|whatsapp|upi|razorpay|stripe|paypal|pay\s+online|order\s+food|cart|checkout|contact\s+form|gallery|login|sign[- ]?in|register|registration|reminders?|notifications?|sms|email|qr|ticket|upload|csv|excel|export|dashboard)\b|\d/i;
+  const CONCRETE_DETAIL = /\b(book|booking|appointment|slots?|whatsapp|upi|razorpay|stripe|paypal|pay\s+online|order\s+food|online\s+ordering|cart|checkout|contact\s+form|gallery|login|sign[- ]?in|register|registration|reminders?|notifications?|sms|email|qr|ticket|upload|csv|excel|export|dashboard)\b|\d/i;
   const HEDGED = /\b(maybe|might|perhaps|i think|not sure|probably|possibly|kind of|sort of|somehow|if possible)\b/i;
+  const NEGATION_RE = /\b(?:do\s+not|don't|does\s+not|doesn't|did\s+not|didn't|won't|will\s+not|cannot|can't|not\s+(?:need(?:ed)?|required|wanted|looking\s+for)|no\s+need\s+(?:for|of)|no\s+(?:login|admin|payments?|deadline|budget|account|accounts)|without\s+(?:any\s+)?(?:login|admin|payments?|accounts?)|haven't\s+decided)\b/i;
+
+  function stripHtmlTags(str) {
+    return String(str || "")
+      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
+      .replace(/<\/?[a-zA-Z][^>]*>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
 
   const MISS = [
     ["Budget", /(₹|\$|rs\.?\s?\d|inr|usd|\d+\s?k\b|budget of|budget is \d)/i, "What is the total budget, and is it fixed?"],
-    ["Deadline", /(\d{1,2}(st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\s+\d{1,2}|\d+\s+(week|month|day)s?\b|deadline)/i, "What is the launch date, and is it fixed or flexible?"],
+    ["Deadline", /\b(\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\s+\d{1,2}|\d{4}-\d{2}-\d{2}|\d+\s+(?:week|month|day)s?|deadline\s*(?:is|:|=)\s*(?:\d|by\s+\d|in\s+\d|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\s+\d))/i, "What is the launch date, and is it fixed or flexible?"],
     ["Platform", /\b(web|website|android|ios|iphone|mobile app|desktop|pwa|browser)\b/i, "Which platforms must it run on: web, Android, iOS?"],
     ["Target users", /\b(customers?|users?|audience|students?|visitors?|clients?|staff|admins?|members?|patients?)\b/i, "Who will use this, and roughly how many people?"],
     ["Content and assets", /\b(logo|content|copy|text|photos?|images?|branding|brand|videos?)\b/i, "Who provides the logo, text and images, and when?"],
@@ -76,11 +86,11 @@
   ];
 
   const PROJECT_FEATURE_ONLY = /\b(?:must|should|will|can)\s+(?:support|allow|enable|send|include|pay|order|have\s+a\s+booking)\b/i;
-  const PROJECT_TYPE_EXPLICIT = /\b(?:app\s+is\s+for|website\s+(?:is\s+)?for|portfolio\s+website|booking\s+website|landing\s+page|e-?commerce|online\s+store|dashboard|portal|redesign|mvp|prototype)\b/i;
+  const PROJECT_TYPE_EXPLICIT = /\b(?:app\s+is\s+for|website\s+(?:is\s+)?for|(?:static\s+(?:html\s+)?|\d+[- ]page\s+)site|portfolio\s+website|booking\s+website|landing\s+page|e-?commerce|online\s+store|dashboard|portal|redesign|mvp|prototype)\b/i;
 
   // Strictly grounded deliverables traceable directly to Confirmed items.
   const CONFIRMED_DELIV = [
-    [/\b(website|web\s?site|portfolio|landing\s?page)\b/i, "Website / landing page build", haystack => !PROJECT_FEATURE_ONLY.test(haystack) || PROJECT_TYPE_EXPLICIT.test(haystack)],
+    [/\b(website|web\s?site|(?:static\s+(?:html\s+)?|\d+[- ]page\s+)site|portfolio|landing\s?page)\b/i, "Website / landing page build", haystack => !PROJECT_FEATURE_ONLY.test(haystack) || PROJECT_TYPE_EXPLICIT.test(haystack)],
     [/\b(android|ios|iphone|ipad|mobile\s+app)\b/i, "Mobile app build for stated platform(s)"],
     [/\b(\d+[- ]pages?|about\s+page|services?\s+pages?|pricing\s+page|contact\s+page|home\s+page|faq\s+page)\b/i, "Stated pages / page structure"],
     [/\b(book|booking|appointment|slots?|schedul)\b/i, "Online booking workflow"],
@@ -108,8 +118,10 @@
       if (!item || typeof item !== "object") continue;
       const text = typeof item.text === "string" ? item.text.trim() : "";
       const quote = typeof item.quote === "string" ? item.quote.trim() : "";
-      const haystack = `${text} ${quote}`.trim();
-      if (!haystack) continue;
+      const cleanRaw = stripHtmlTags(text || quote);
+      const clauses = extractClauses(cleanRaw, /.*/).filter(c => !NEGATION_RE.test(c));
+      const haystack = clauses.length ? clauses.join("; ") : cleanRaw;
+      if (!haystack || (NEGATION_RE.test(cleanRaw) && clauses.length === 0)) continue;
 
       for (const [re, label, guard] of CONFIRMED_DELIV) {
         if (re.test(haystack) && (!guard || guard(haystack))) {
@@ -188,7 +200,7 @@
       key: "projectType",
       label: "Project type or deliverable",
       splitClauses: true,
-      re: /\b(website|web\s?app|mobile\s?app|android\s?app|ios\s?app|app|portfolio|landing\s?page|e-?commerce|online\s?store|shop|portal|dashboard|platform|crm|cms|blog|saas|microsite|redesign|prototype|mvp)\b/i,
+      re: /\b(website|web\s?app|mobile\s?app|android\s?app|ios\s?app|app|portfolio|landing\s?page|e-?commerce|online\s?store|shop|portal|dashboard|platform|crm|cms|blog|saas|microsite|redesign|prototype|mvp|(?:static\s+(?:html\s+)?|(?:web|\d+[- ]page)\s+)site)\b/i,
       guard: haystack => !PROJECT_FEATURE_ONLY.test(haystack) || PROJECT_TYPE_EXPLICIT.test(haystack)
     },
     {
@@ -267,12 +279,22 @@
         if (!item || typeof item !== "object") continue;
         const text = typeof item.text === "string" ? item.text.trim() : "";
         const quote = typeof item.quote === "string" ? item.quote.trim() : "";
-        const display = text || quote;
+        const display = stripHtmlTags(text || quote);
         if (!display) continue;
-        const haystack = `${text} ${quote}`;
+        const positiveDisplay = extractClauses(display, /.*/).filter(c => !NEGATION_RE.test(c));
+        const usableDisplay = (field.key === "pagesOrScope" || field.key === "keyFeatures")
+          ? positiveDisplay.join("; ")
+          : display;
+        if (!usableDisplay) continue;
+        const cleanQuote = stripHtmlTags(quote);
+        const positiveQuote = (field.key === "pagesOrScope" || field.key === "keyFeatures")
+          ? extractClauses(cleanQuote, /.*/).filter(c => !NEGATION_RE.test(c)).join("; ")
+          : cleanQuote;
+        const haystack = `${usableDisplay} ${positiveQuote}`.trim();
         if (field.re.test(haystack) && (!field.guard || field.guard(haystack))) {
-          const candidates = field.splitClauses ? extractClauses(display, field.re) : [display];
+          const candidates = field.splitClauses ? extractClauses(usableDisplay, field.re) : [usableDisplay];
           for (const candidate of candidates) {
+            if ((field.key === "pagesOrScope" || field.key === "keyFeatures") && NEGATION_RE.test(candidate)) continue;
             const norm = candidate.toLowerCase();
             if (!seen.has(norm)) {
               seen.add(norm);
@@ -298,7 +320,7 @@
   function split(t) {
     const out = [];
     String(t || "").split(/\n+/).forEach(line => {
-      const rawParts = line.split(/(?<=[.!?])\s+/);
+      const rawParts = line.split(/(?<=[.!?;])\s+/);
       const merged = [];
       for (const part of rawParts) {
         if (merged.length > 0 && ABBREV_END.test(merged[merged.length - 1].trim())) {
@@ -313,6 +335,16 @@
       });
     });
     return out;
+  }
+
+  function splitCompoundClauses(sentence) {
+    const clean = String(sentence || "").trim();
+    if (!clean) return [];
+    const parts = clean
+      .split(/\s*[,;]\s+|\s+and\s+(?=(?:also\s+|budget|modern|fast|nice|clean|simple|sleek|maybe|might|perhaps|probably|some|we|i|they|client|launch|want|need|do not|don't)\b)/i)
+      .map(p => p.trim())
+      .filter(p => p.length > 3);
+    return parts.length > 0 ? parts : [clean];
   }
 
   function analyse(text) {
@@ -369,11 +401,32 @@
       }
 
       if (sentenceUnclear.length === 0) {
-        if (REQV.test(s) || RESPV.test(s) || /\d/.test(s)) {
-          confirmed.push({ text: s, quote: s });
+        if (!NEGATION_RE.test(s) && (REQV.test(s) || RESPV.test(s) || /\d/.test(s))) {
+          const display = stripHtmlTags(s) || s;
+          confirmed.push({ text: display, quote: s });
         }
-      } else if (!HEDGED.test(s) && (REQV.test(s) || RESPV.test(s)) && CONCRETE_DETAIL.test(s)) {
-        confirmed.push({ text: s, quote: s });
+      } else if (!HEDGED.test(s) && !NEGATION_RE.test(s) && (REQV.test(s) || RESPV.test(s)) && CONCRETE_DETAIL.test(s)) {
+        const display = stripHtmlTags(s) || s;
+        confirmed.push({ text: display, quote: s });
+      } else if (s.length >= 60 || HEDGED.test(s)) {
+        const clauses = splitCompoundClauses(s);
+        for (const clause of clauses) {
+          if (HEDGED.test(clause) || NEGATION_RE.test(clause)) continue;
+          const clauseVague = VAGUE.some(([re]) => {
+            const testRe = new RegExp(re.source, re.flags.replace("g", ""));
+            return testRe.test(clause);
+          });
+          if (!clauseVague && (REQV.test(clause) || RESPV.test(clause)) && CONCRETE_DETAIL.test(clause)) {
+            const display = stripHtmlTags(clause) || clause;
+            confirmed.push({ text: display, quote: clause });
+          } else if ((REQV.test(clause) || RESPV.test(clause)) && CONCRETE_DETAIL.test(clause) && /\b(website|online ordering|contact form|booking|upi|razorpay|stripe)\b/i.test(clause)) {
+            const trimmedClause = clause.replace(/\s+and\s+(?:modern|fast|nice|clean|simple|sleek)\b.*$/i, "").trim();
+            if (trimmedClause && !HEDGED.test(trimmedClause) && !NEGATION_RE.test(trimmedClause) && input.includes(trimmedClause)) {
+              const display = stripHtmlTags(trimmedClause) || trimmedClause;
+              confirmed.push({ text: display, quote: trimmedClause });
+            }
+          }
+        }
       }
     });
 
@@ -416,6 +469,7 @@
     buildDraftBrief,
     buildDeliverables,
     split,
+    stripHtmlTags,
     analyse
   };
 });

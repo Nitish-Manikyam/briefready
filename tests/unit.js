@@ -210,6 +210,33 @@ async function main() {
     assert(salonBrief["Key features"].includes("WhatsApp reminders"));
     assert.strictEqual(salonBrief["Deadline"], "To be confirmed");
     assert.strictEqual(salonBrief["Budget"], "budget Rs. 30,000");
+
+    // Priority A & C regression checks: negation, no-deadline, long unpunctuated line, HTML tag stripping, Spanish flexible, static HTML site
+    const negatedOut = analyse("We do not need a login or admin panel right now. Build a 3-page static HTML site by 25 January for Rs. 20,000.");
+    assert(!negatedOut.deliverables.some(d => /login|admin/i.test(d)), "Negated login/admin must not become a confirmed deliverable");
+    assert(!negatedOut.confirmed.some(c => /do not need/i.test(c.quote)), "Negated sentence must not be confirmed");
+    const negBrief = Object.fromEntries(buildDraftBrief(negatedOut.confirmed).map(f => [f.label, f.value]));
+    assert(!/login|admin/i.test(negBrief["Pages or scope"]), "Negated login/admin must not enter Pages or scope");
+    assert(negBrief["Project type or deliverable"].includes("static HTML site"), "Should recognize static HTML site in project type");
+
+    const noDeadlineOut = analyse("Budget is tight. We have no deadline yet. Need a contact form on our website.");
+    assert(noDeadlineOut.missing.some(m => m.topic === "Deadline"), "'We have no deadline yet' must keep Deadline in Missing");
+    assert(!noDeadlineOut.confirmed.some(c => /no deadline/i.test(c.quote)), "'no deadline' must not be confirmed");
+
+    const longUnpunctuated = "We need a website for our bakery with online ordering and contact form and modern fast design maybe next week and budget is flexible and also some AI features";
+    const longOut = analyse(longUnpunctuated);
+    assert(longOut.confirmed.length >= 1, "Long unpunctuated line should preserve concrete bakery/ordering facts");
+    assert(longUnpunctuated.includes(longOut.confirmed[0].quote), "Confirmed clause must stay verbatim substring");
+    assert(/bakery|online ordering|contact form/i.test(longOut.confirmed[0].quote));
+
+    const htmlInput = '<script>alert("xss")<\/script> Need a website with <img src=x onerror=alert(1)> contact form and Rs. 15,000 budget.';
+    const htmlOut = analyse(htmlInput);
+    const htmlBrief = Object.fromEntries(buildDraftBrief(htmlOut.confirmed).map(f => [f.label, f.value]));
+    assert(!/<script|<img|alert\("xss"\)/i.test(htmlBrief["Project type or deliverable"]), "Draft brief must strip raw HTML/script tags from display values");
+    assert(!/<script|<img/i.test(htmlBrief["Budget"]), "Draft brief Budget must strip raw HTML/script tags");
+
+    const spanishOut = analyse("Necesito una página web moderna para mi restaurante con reservas y presupuesto flexible.");
+    assert(!spanishOut.unclear.some(u => u.why === "Timing is not a date" && u.quote.toLowerCase() === "flexible"), "Standalone 'flexible' must not false-flag Timing");
   });
 
   await test("Deliverables checklist includes only items traceable to Confirmed items and excludes unconfirmed suggestions", () => {
