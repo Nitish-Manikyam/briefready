@@ -161,12 +161,17 @@ async function main() {
       assert.strictEqual(field.isConfirmed, false);
     }
 
-    // Check s2 photo gallery count does not falsely leak into Content provided by,
-    // and Platform or hosting stays To be confirmed when only a website deliverable is mentioned.
+    // Check gallery photo count alone does not falsely leak into Content provided by,
+    // while explicit "I will send the photos next week" in s2 sets Client (photos).
+    const galleryOnlyBrief = Object.fromEntries(
+      buildDraftBrief(analyse("Need a portfolio website with a gallery of 40 photos and an About page by 15 January.").confirmed).map(f => [f.label, f.value])
+    );
+    assert.strictEqual(galleryOnlyBrief["Content provided by"], "To be confirmed");
+
     const s2Brief = Object.fromEntries(
       buildDraftBrief(analyse(SAMPLES.s2).confirmed).map(f => [f.label, f.value])
     );
-    assert.strictEqual(s2Brief["Content provided by"], "To be confirmed");
+    assert.strictEqual(s2Brief["Content provided by"], "Client (photos)");
     assert.strictEqual(s2Brief["Platform or hosting"], "To be confirmed");
     assert.strictEqual(s2Brief["Budget"], "To be confirmed");
     assert.strictEqual(s2Brief["Revisions"], "To be confirmed");

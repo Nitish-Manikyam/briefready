@@ -134,12 +134,25 @@
       .trim();
   }
 
+  const ASSET_TIMING_RE = /\b(?:send|sent|provide|supply|upload|share|deliver|give)\b[^.?!]{0,40}\b(?:photos?|images?|pictures?|content|copy|text|logo|assets?|files?|media|materials?)\b|\b(?:photos?|images?|pictures?|content|copy|text|logo|assets?|files?|media|materials?)\b[^.?!]{0,30}\b(?:will\s+be\s+sent|next\s+week|next\s+month|by\s+\w+|soon|later)\b/i;
+  const ASSET_DELIVERY_RE = /\b((?:the\s+)?(?:client|we|i|you|team|owner|they)\s+(?:will\s+|can\s+|shall\s+)?(?:send|provide|supply|upload|share|deliver|give)\s+(?:the\s+|all\s+)?(?:photos?|images?|pictures?|content|copy|text|logo|assets?|files?|media|materials?))\b/i;
+
+  function isFirstPersonRequester(text) {
+    const clean = stripHtmlTags(text);
+    if (!clean) return false;
+    if (/\b(?:our\s+team|our\s+company|our\s+organization|stakeholders?|board\s+of|committee|management\s+team)\b/i.test(clean)) {
+      return false;
+    }
+    return /(?:^|[\s(>])I(?:'[a-z]+|’[a-z]+|\s+(?:need|want|will|would|am|have|don't|do|can|could|plan|work|shoot|run))\b|\b(?:my|myself|emails?\s+me|contact\s+me)\b/i.test(clean);
+  }
+
   const UNCLEAR_PRIORITY = {
     "Subjective style word": "Important",
     "Quality with no target": "Important",
     "Usability left undefined": "Important",
     "Budget is not a number": "Blocker",
     "Timing is not a date": "Blocker",
+    "Timing for asset delivery is not a date": "Important",
     "Refers to another product": "Blocker",
     "Capability not defined": "Blocker",
     "Vague quantity or scope": "Blocker",
@@ -155,7 +168,8 @@
     ["Hosting and ownership", /\b(host|hosting|domain|server|cloud|aws|vercel|netlify|source code|ownership)\b/i, "Who pays for hosting and the domain, and who owns the source code?", "Important"],
     ["Integrations", /\b(payment|stripe|razorpay|upi|paypal|api|login|sign[- ]?in|google|whatsapp|email|sms|crm)\b/i, "Which outside services (payments, login, email) must connect?", "Important"],
     ["Decision maker", /\b(approve|approval|sign[- ]?off|decision|owner|stakeholder|manager)\b/i, "Who gives the final approval on each stage?", "Important"],
-    ["Success measure", /\b(goal|success|kpi|target|increase|reduce|\d+\s?%)\b/i, "What result would tell you this project worked?", "Nice to have"],
+    ["Definition of done", /\b(definition\s+of\s+done|acceptance\s+criteria|what\s+counts\s+as\s+done|goal|success|kpi|target|increase|reduce|\d+\s?%|handover|tested\s+on|live\s+on)\b/i, "What counts as done (acceptance criteria for launch and handover)?", "Important"],
+    ["Revisions", /\b(revisions?|rounds?\s+of\s+(?:feedback|revisions?|changes?|edits?)|iterations?|re-?works?|edits?\s+included)\b/i, "How many rounds of revisions or design feedback should be included?", "Important"],
     ["Support after launch", /\b(maintenance|support|updates?|warranty|training)\b/i, "What support is expected after launch, and for how long?", "Nice to have"]
   ];
 
@@ -173,7 +187,7 @@
     mobile_app: [
       ["Target OS (Android / iOS)", /\b(android|ios|iphone|ipad|both\s+platforms?)\b/i, "Should this mobile app run on Android, iOS, or both?", "Blocker"],
       ["App store publishing accounts", /\b(play\s+store|google\s+play|apple\s+developer|app\s+store\s+account)\b/i, "Will the app publish under your own Google Play / Apple Developer accounts?", "Important"],
-      ["User authentication", /\b(login|sign[- ]?in|otp|google\s+login|guest\s+mode|accounts?)\b/i, "Do users need accounts/login (phone OTP, email, Google) or guest access?", "Important"],
+      ["User authentication", /\b(login|sign[- ]?in|otp|google\s+login|guest\s+mode|(?:user|customer|member|guest|student|staff)\s+accounts?|account\s+(?:login|signup|sign[- ]?up|creation))\b/i, "Do users need accounts/login (phone OTP, email, Google) or guest access?", "Important"],
       ["Offline mode and push notifications", /\b(offline|push\s+notifications?|fcm)\b/i, "Does the app need offline support or push notifications?", "Nice to have"]
     ],
     management_system: [
@@ -202,6 +216,7 @@
   function getMissingChecklist(text, projectType) {
     const type = PROJECT_TYPES.some(t => t.id === projectType) ? projectType : detectProjectType(text);
     const input = String(text || "");
+    const firstPerson = isFirstPersonRequester(input);
     const typeItems = TYPE_MISS[type] || TYPE_MISS.other;
     const seenTopics = new Set();
     const result = [];
@@ -209,6 +224,7 @@
     const addIfMissing = ([topic, re, question, priority]) => {
       const key = topic.toLowerCase();
       if (seenTopics.has(key)) return;
+      if (firstPerson && (key === "decision maker" || key === "target users")) return;
       if (type === "website_portfolio" && topic === "Platform" && /\b(website|web\s?site|static\s+(?:html\s+)?site|landing\s+page)\b/i.test(input)) return;
       if (type === "mobile_app" && topic === "Platform") return;
       if (type === "ecommerce" && topic === "Integrations" && seenTopics.has("payments and refunds")) return;
@@ -395,7 +411,7 @@
       key: "pagesOrScope",
       label: "Pages or scope",
       splitClauses: true,
-      re: /(\b\d+[- ]pages?\b|\bpages?\b|\b(home|about|services?|pricing|faq|blog|menu|catalogue|catalog|profile|admin\s?panel|screens?|views?|modules?|sections?)\b|\bcontact(?!\s+form)\b|\bfor\s+\d+\s+(users?|students?|doctors?|photos?|products?|reps?|events?)\b|\bat\s+least\s+\d+\b|\bacross\s+\d+\b)/i
+      re: /(\b\d+[- ]pages?\b|\bpages?\b|\b(home|about|services?|pricing|faq|blog|menu|catalogue|catalog|profile|admin\s?panel|screens?|views?|modules?|sections?)\b|\bcontact(?!\s+form)\b|\b(?:for\s+)?\d+\s+(?:users?|students?|doctors?|photos?|images?|pictures?|products?|reps?|events?)\b|\bat\s+least\s+\d+\b|\bacross\s+\d+\b)/i
     },
     {
       key: "keyFeatures",
@@ -407,13 +423,13 @@
       key: "contentProvidedBy",
       label: "Content provided by",
       splitClauses: true,
-      re: /(?:(?:client|we|i|you|team|agency|owner|they|designer|developer)\s+(?:will\s+|must\s+|is\s+responsible\s+for\s+|are\s+responsible\s+for\s+)?(?:provide|provides|provided|providing|send|supply|supplies|supplying|write|writes|shoot|create|deliver|have|owns?|upload|handle|handles)\b.*?\b(?:logo|content|copy|text|photos?|images?|videos?|branding|assets?|media)\b|\b(?:logo|content|copy|text|photos?|images?|videos?|branding|assets?|media)\b.*?\b(?:provided\s+by|supplied\s+by|uploaded\s+by|written\s+by|handled\s+by|ready\s+in|ready\b|already\s+have|from\s+(?:client|us|me|you))|\bgoogle\s+drive\b)/i
+      re: /(?:(?:client|we|i|you|team|agency|owner|they|designer|developer)\s+(?:will\s+|must\s+|is\s+responsible\s+for\s+|are\s+responsible\s+for\s+)?(?:provide|provides|provided|providing|send|supply|supplies|supplying|write|writes|shoot|create|deliver|have|owns?|upload|handle|handles)\b.*?\b(?:logo|content|copy|text|photos?|images?|videos?|branding|assets?|media)\b|\b(?:logo|content|copy|text|photos?|images?|videos?|branding|assets?|media)\b.*?\b(?:provided\s+by|supplied\s+by|uploaded\s+by|written\s+by|handled\s+by|ready\s+in|ready\b|already\s+have|from\s+(?:client|us|me|you))|\bclient\s*\([^)]*(?:logo|content|copy|text|photos?|images?|videos?|branding|assets?|media)|\bgoogle\s+drive\b)/i
     },
     {
       key: "responsibilities",
       label: "Responsibilities",
       splitClauses: true,
-      re: /\b((?:the\s+)?(?:client|we|i|you|team|agency|owner|they|vendor|developer|designer|dr\.?\s+\w+|manager)\s+(?:will\s+|must\s+|is\s+|are\s+)?(?:responsible\s+for|provide|provides|send|supply|supplies|handles?|owns?|gives?\s+(?:final\s+)?approval|approves?|manages?|writes?|hosts?|maintains?|sets?\s+up)|(?:provided|supplied|handled|managed|hosted|approved|owned|written|uploaded)\s+by\b|final\s+approval)\b/i
+      re: /\b((?:the\s+)?(?:client|we|i|you|team|agency|owner|they|vendor|developer|designer|dr\.?\s+\w+|manager)\s+(?:will\s+|must\s+|is\s+|are\s+)?(?:responsible\s+for|provide|provides|send|supply|supplies|handles?|owns?|gives?\s+(?:final\s+)?approval|approves?|manages?|writes?|hosts?|maintains?|sets?\s+up)|(?:provided|supplied|handled|managed|hosted|approved|owned|written|uploaded)\s+by\b|\bclient\s*\([^)]*(?:logo|content|copy|text|photos?|images?|videos?|branding|assets?|media)|final\s+approval)\b/i
     },
     {
       key: "deadline",
@@ -534,12 +550,11 @@
     }
 
     if (fieldKey === "platformOrHosting") {
-      const before = s;
-      s = s
+      const cleaned = s
         .replace(/^(?:it\s+will\s+be\s+|will\s+be\s+)/i, "")
+        .replace(/\.+$/, "")
         .trim();
-      if (s !== before) return capitalizeFirst(s.replace(/\.+$/, ""));
-      return s.replace(/\.+$/, "");
+      return /^hosted\b/i.test(cleaned) || cleaned !== s ? capitalizeFirst(cleaned) : cleaned;
     }
 
     if (fieldKey === "contentProvidedBy") {
@@ -683,6 +698,251 @@
     return parts.length > 0 ? parts : [clean];
   }
 
+  const BRIEF_TO_MISSING_SPEC = {
+    projectType: {
+      matchRe: /project|deliverable|core scope|platform|workflow/i,
+      topic: "Project type or deliverable",
+      question: "What exact deliverable is needed (for example website, mobile app, or web portal)?",
+      priority: "Blocker"
+    },
+    pagesOrScope: {
+      matchRe: /page|scope|screen|module|catalog|workflow/i,
+      topic: "Pages or scope",
+      question: "Which exact pages, screens, or quantity scope are required?",
+      priority: "Important"
+    },
+    keyFeatures: {
+      matchRe: /feature|module|workflow|capability|integration|payment|registration/i,
+      topic: "Key features",
+      question: "Which specific features and user flows are needed in phase 1?",
+      priority: "Blocker"
+    },
+    contentProvidedBy: {
+      matchRe: /content|asset|copy|photo|logo/i,
+      topic: "Content and assets",
+      question: "Who provides the logo, text copy, and photos/images, and when?",
+      priority: "Important"
+    },
+    responsibilities: {
+      matchRe: /responsib|content|host|ownership|support|maintenance|decision/i,
+      topic: "Responsibilities",
+      question: "Who handles content supply, hosting/domain setup, and ongoing updates?",
+      priority: "Important"
+    },
+    deadline: {
+      matchRe: /deadline|launch|date|timing|timeline/i,
+      topic: "Deadline",
+      question: "What is the launch date, and is it fixed or flexible?",
+      priority: "Blocker"
+    },
+    definitionOfDone: {
+      matchRe: /definition of done|done|acceptance|success|goal|handover|testing/i,
+      topic: "Definition of done",
+      question: "What counts as done (acceptance criteria for launch and handover)?",
+      priority: "Important"
+    },
+    budget: {
+      matchRe: /budget|price|cost/i,
+      topic: "Budget",
+      question: "What is the total budget, and is it fixed?",
+      priority: "Blocker"
+    },
+    revisions: {
+      matchRe: /revision|round|feedback|iteration/i,
+      topic: "Revisions",
+      question: "How many rounds of revisions or design feedback should be included?",
+      priority: "Important"
+    },
+    platformOrHosting: {
+      matchRe: /platform|host|domain|os|android|ios|deployment/i,
+      topic: "Platform or hosting",
+      question: "Which platform must it run on, and who owns hosting and domain setup?",
+      priority: "Important"
+    }
+  };
+
+  function collectSentenceUnclear(sentence, sentenceIdx, source = "original") {
+    const matchedRanges = [];
+    const sentenceUnclear = [];
+    for (const [re, whyRaw, askRaw] of VAGUE) {
+      const globalRe = new RegExp(re.source, re.flags.includes("g") ? re.flags : re.flags + "g");
+      let m;
+      while ((m = globalRe.exec(sentence)) !== null) {
+        const start = m.index;
+        const end = start + m[0].length;
+        if (matchedRanges.some(r => start < r.end && end > r.start)) continue;
+        matchedRanges.push({ start, end });
+        const term = m[0].trim();
+        let why = whyRaw;
+        let priority = UNCLEAR_PRIORITY[why] || "Important";
+        let askFn = askRaw;
+        if (whyRaw === "Timing is not a date" && ASSET_TIMING_RE.test(sentence)) {
+          const assetM = sentence.match(/\b(?:the\s+)?(photos?|images?|pictures?|content|copy|text|logo|assets?|files?|media|materials?)\b/i);
+          const what = assetM ? assetM[1].toLowerCase() : "materials";
+          why = "Timing for asset delivery is not a date";
+          priority = UNCLEAR_PRIORITY[why] || "Important";
+          askFn = terms => `By what exact date will the ${what} be sent (instead of ${formatTerms(terms)})?`;
+        }
+        sentenceUnclear.push({
+          sentenceIdx,
+          sentence,
+          source,
+          index: start,
+          quote: term,
+          why,
+          priority,
+          askFn,
+          question: askFn([term])
+        });
+      }
+    }
+    sentenceUnclear.sort((a, b) => a.index - b.index);
+    return sentenceUnclear;
+  }
+
+  function buildQuestionsFromUnclear(records) {
+    const styleTerms = [];
+    const visualRefTerms = [];
+    const bySentenceAndWhy = new Map();
+    const out = [];
+    const seenVisualSentence = new Set();
+
+    const isVisualRef = rec =>
+      rec.why === "Refers to another product" &&
+      (/\bsites?\s+on\b|\blook\b[^.!?;]*\blike\b|\b(?:design|style|aesthetic|layout)\b/i.test(`${rec.sentence} ${rec.quote}`));
+
+    const hasAnyStyleWord = records.some(r => r.why === "Subjective style word");
+
+    for (const rec of records) {
+      if (rec.why === "Subjective style word") {
+        styleTerms.push(rec.quote);
+        continue;
+      }
+      if (hasAnyStyleWord && isVisualRef(rec)) {
+        visualRefTerms.push(rec.quote);
+        seenVisualSentence.add(rec.sentenceIdx);
+        continue;
+      }
+      const key = `${rec.sentenceIdx}\0${rec.why}`;
+      if (!bySentenceAndWhy.has(key)) {
+        bySentenceAndWhy.set(key, { askFn: rec.askFn, priority: rec.priority, terms: [] });
+      }
+      bySentenceAndWhy.get(key).terms.push(rec.quote);
+    }
+
+    if (styleTerms.length > 0) {
+      if (visualRefTerms.length > 0) {
+        out.push({
+          question: `What do ${formatTerms(styleTerms)} (and ${formatTerms(visualRefTerms)}) look like to you? Which visual style or layout parts should we follow or avoid?`,
+          priority: "Important"
+        });
+      } else {
+        out.push({
+          question: `What ${styleTerms.length > 1 ? "do" : "does"} ${formatTerms(styleTerms)} look like to you? Can you share 2–3 sites or apps you like?`,
+          priority: "Important"
+        });
+      }
+    }
+
+    for (const group of bySentenceAndWhy.values()) {
+      out.push({ question: group.askFn(group.terms), priority: group.priority });
+    }
+    return out;
+  }
+
+  function formatAssetConfirmedText(clause) {
+    const clean = stripHtmlTags(clause).trim();
+    const firstPerson = clean.match(/^(?:i|we)\s+(?:will\s+|can\s+|shall\s+)?(?:send|provide|supply|upload|share|deliver|give)\s+(?:the\s+|all\s+)?(.+)$/i);
+    if (firstPerson) {
+      return `Client will provide the ${firstPerson[1].replace(/\.+$/, "").trim()}`;
+    }
+    return clean;
+  }
+
+  function isDisallowedFirstPersonQuestion(qText) {
+    const s = String(qText || "");
+    return /\b(who\s+gives\s+(?:the\s+)?final\s+approval|decision\s+maker|rough(?:ly)?\s+how\s+many\s+people\s+will\s+use|how\s+many\s+people\s+(?:will\s+)?use)\b/i.test(s);
+  }
+
+  // Ensures every "To be confirmed" Draft brief field appears under Missing + has a question,
+  // and removes irrelevant final-approval / headcount questions for first-person ("I", "my") requests.
+  function reconcileWithDraftBrief(analysis, originalText) {
+    if (!analysis || typeof analysis !== "object") return analysis;
+    const orig = String(originalText || "");
+    const firstPerson = isFirstPersonRequester(orig);
+
+    const confirmed = Array.isArray(analysis.confirmed) ? analysis.confirmed : [];
+    const unclear = Array.isArray(analysis.unclear) ? analysis.unclear : [];
+    const contradictions = Array.isArray(analysis.contradictions) ? analysis.contradictions : [];
+
+    let missing = (Array.isArray(analysis.missing) ? analysis.missing : [])
+      .filter(m => m && m.topic)
+      .map(m => ({ ...m }));
+
+    if (firstPerson) {
+      missing = missing.filter(m => {
+        const t = m.topic.toLowerCase();
+        return t !== "decision maker" && t !== "target users" && !isDisallowedFirstPersonQuestion(m.question);
+      });
+    }
+
+    const qRaw = [];
+    const seenQ = new Set();
+    const pushQ = (q, prio) => {
+      const clean = String(q || "").trim();
+      const k = clean.toLowerCase();
+      if (!k || seenQ.has(k)) return;
+      if (firstPerson && isDisallowedFirstPersonQuestion(clean)) return;
+      seenQ.add(k);
+      qRaw.push({ question: clean, priority: normalizePriority(prio, inferQuestionPriority(clean, "Important")) });
+    };
+
+    (analysis.prioritizedQuestions || []).forEach(pq => {
+      if (pq && pq.question) pushQ(pq.question, pq.priority);
+    });
+    if ((!analysis.prioritizedQuestions || analysis.prioritizedQuestions.length === 0) && Array.isArray(analysis.questions)) {
+      analysis.questions.forEach(q => pushQ(q, inferQuestionPriority(q, "Important")));
+    }
+
+    const briefFields = buildDraftBrief(confirmed, contradictions);
+    const existingBudgetQ = (unclear.find(u => u && u.why === "Budget is not a number") || {}).question ||
+      qRaw.find(q => /\bbudget\b/i.test(q.question))?.question;
+    const existingLaunchTimingQ = (unclear.find(u => u && u.why === "Timing is not a date") || {}).question;
+
+    for (const field of briefFields) {
+      if (field.value !== "To be confirmed") continue;
+      const spec = BRIEF_TO_MISSING_SPEC[field.key];
+      if (!spec) continue;
+      const alreadyInMissing = missing.some(m => spec.matchRe.test(`${m.topic} ${m.question}`));
+      if (!alreadyInMissing) {
+        let qToUse = spec.question;
+        if (field.key === "budget" && existingBudgetQ) qToUse = existingBudgetQ;
+        if (field.key === "deadline" && existingLaunchTimingQ) qToUse = existingLaunchTimingQ;
+        missing.push({ topic: spec.topic, question: qToUse, priority: spec.priority });
+        pushQ(qToUse, spec.priority);
+      } else {
+        const matchedM = missing.find(m => spec.matchRe.test(`${m.topic} ${m.question}`));
+        if (matchedM && matchedM.question) {
+          if (field.key === "budget" && existingBudgetQ && qRaw.some(q => /\bbudget\b/i.test(q.question))) {
+            // Keep deduplicated single Budget question
+          } else if (field.key === "deadline" && existingLaunchTimingQ && qRaw.some(q => /\b(deadline|exact date)\b/i.test(q.question))) {
+            // Keep deduplicated single Deadline question
+          } else {
+            pushQ(matchedM.question, matchedM.priority);
+          }
+        }
+      }
+    }
+
+    const prioritizedQuestions = sortPrioritizedQuestions(qRaw);
+    return {
+      ...analysis,
+      missing,
+      prioritizedQuestions,
+      questions: prioritizedQuestions.map(q => q.question)
+    };
+  }
+
   function analyse(text, opts = {}) {
     const input = String(text || "");
     const detectedType = detectProjectType(input);
@@ -691,116 +951,89 @@
       : detectedType;
 
     const confirmed = [];
-    const unclear = [];
-    const prioritizedRaw = [];
-    const seenQuestions = new Set();
-
-    const addQuestion = (q, priority) => {
-      const clean = String(q || "").trim();
-      const key = clean.toLowerCase();
-      if (key && !seenQuestions.has(key)) {
-        seenQuestions.add(key);
-        prioritizedRaw.push({
-          question: clean,
-          priority: normalizePriority(priority, inferQuestionPriority(clean, "Important"))
-        });
-      }
+    const seenConfQuotes = new Set();
+    const pushConfirmed = (item) => {
+      if (!item || !item.quote || seenConfQuotes.has(item.quote)) return;
+      seenConfQuotes.add(item.quote);
+      confirmed.push(item);
     };
 
-    split(input).forEach(s => {
+    const unclear = [];
+    const allUnclearRecords = [];
+
+    split(input).forEach((s, sentenceIdx) => {
       if (PROMPT_INJECTION_RE.test(s)) return;
-      const matchedRanges = [];
-      const sentenceUnclear = [];
-
-      for (const [re, why, ask] of VAGUE) {
-        const globalRe = new RegExp(re.source, re.flags.includes("g") ? re.flags : re.flags + "g");
-        let m;
-        while ((m = globalRe.exec(s)) !== null) {
-          const start = m.index;
-          const end = start + m[0].length;
-          if (matchedRanges.some(r => start < r.end && end > r.start)) continue;
-          matchedRanges.push({ start, end });
-          const term = m[0].trim();
-          const priority = UNCLEAR_PRIORITY[why] || "Important";
-          sentenceUnclear.push({
-            index: start,
-            quote: term,
-            why,
-            priority,
-            askFn: ask,
-            question: ask([term])
-          });
-        }
-      }
-
-      sentenceUnclear.sort((a, b) => a.index - b.index);
-      const byCategory = new Map();
+      const sentenceUnclear = collectSentenceUnclear(s, sentenceIdx, "original");
       for (const u of sentenceUnclear) {
         unclear.push({ quote: u.quote, why: u.why, question: u.question, priority: u.priority });
-        if (!byCategory.has(u.why)) {
-          byCategory.set(u.why, { askFn: u.askFn, priority: u.priority, terms: [] });
-        }
-        byCategory.get(u.why).terms.push(u.quote);
-      }
-
-      for (const group of byCategory.values()) {
-        addQuestion(group.askFn(group.terms), group.priority);
+        allUnclearRecords.push(u);
       }
 
       if (sentenceUnclear.length === 0) {
         if (!NEGATION_RE.test(s) && (REQV.test(s) || RESPV.test(s) || /\d/.test(s))) {
           const display = stripHtmlTags(s) || s;
-          confirmed.push({ text: display, quote: s });
+          pushConfirmed({ text: display, quote: s });
         }
-      } else if (!HEDGED.test(s) && !NEGATION_RE.test(s) && (REQV.test(s) || RESPV.test(s)) && CONCRETE_DETAIL.test(s)) {
-        const display = stripHtmlTags(s) || s;
-        confirmed.push({ text: display, quote: s });
-      } else if (s.length >= 60 || HEDGED.test(s)) {
-        const clauses = splitCompoundClauses(s);
-        for (const clause of clauses) {
-          if (HEDGED.test(clause) || NEGATION_RE.test(clause)) continue;
-          const clauseVague = VAGUE.some(([re]) => {
-            const testRe = new RegExp(re.source, re.flags.replace("g", ""));
-            return testRe.test(clause);
-          });
-          if (!clauseVague && (REQV.test(clause) || RESPV.test(clause)) && CONCRETE_DETAIL.test(clause)) {
-            const display = stripHtmlTags(clause) || clause;
-            confirmed.push({ text: display, quote: clause });
-          } else if ((REQV.test(clause) || RESPV.test(clause)) && CONCRETE_DETAIL.test(clause) && /\b(website|online ordering|contact form|booking|upi|razorpay|stripe)\b/i.test(clause)) {
-            const trimmedClause = clause.replace(/\s+and\s+(?:modern|fast|nice|clean|simple|sleek)\b.*$/i, "").trim();
-            if (trimmedClause && !HEDGED.test(trimmedClause) && !NEGATION_RE.test(trimmedClause) && input.includes(trimmedClause)) {
-              const display = stripHtmlTags(trimmedClause) || trimmedClause;
-              confirmed.push({ text: display, quote: trimmedClause });
+      } else {
+        if (!HEDGED.test(s) && !NEGATION_RE.test(s) && (REQV.test(s) || RESPV.test(s)) && CONCRETE_DETAIL.test(s)) {
+          const display = stripHtmlTags(s) || s;
+          pushConfirmed({ text: display, quote: s });
+        } else if (s.length >= 60 || HEDGED.test(s)) {
+          const clauses = splitCompoundClauses(s);
+          for (const clause of clauses) {
+            if (HEDGED.test(clause) || NEGATION_RE.test(clause)) continue;
+            const clauseVague = VAGUE.some(([re]) => {
+              const testRe = new RegExp(re.source, re.flags.replace("g", ""));
+              return testRe.test(clause);
+            });
+            if (!clauseVague && (REQV.test(clause) || RESPV.test(clause)) && CONCRETE_DETAIL.test(clause)) {
+              const display = stripHtmlTags(clause) || clause;
+              pushConfirmed({ text: display, quote: clause });
+            } else if ((REQV.test(clause) || RESPV.test(clause)) && CONCRETE_DETAIL.test(clause) && /\b(website|online ordering|contact form|booking|upi|razorpay|stripe)\b/i.test(clause)) {
+              const trimmedClause = clause.replace(/\s+and\s+(?:modern|fast|nice|clean|simple|sleek)\b.*$/i, "").trim();
+              if (trimmedClause && !HEDGED.test(trimmedClause) && !NEGATION_RE.test(trimmedClause) && input.includes(trimmedClause)) {
+                const display = stripHtmlTags(trimmedClause) || trimmedClause;
+                pushConfirmed({ text: display, quote: trimmedClause });
+              }
             }
+          }
+        }
+
+        // Preserve concrete responsibility even when timing in the same sentence is vague (e.g. "I will send the photos next week.")
+        if (!HEDGED.test(s) && !NEGATION_RE.test(s)) {
+          const assetM = ASSET_DELIVERY_RE.exec(s);
+          if (assetM && assetM[1] && isVerbatimIn(assetM[1], input)) {
+            const clause = assetM[1].trim();
+            pushConfirmed({ text: formatAssetConfirmedText(clause), quote: clause });
           }
         }
       }
     });
 
+    const missing = getMissingChecklist(input, projectType);
+    const unclearQ = buildQuestionsFromUnclear(allUnclearRecords);
+    const prioritizedRaw = [...unclearQ];
     const hasBudgetUnclear = unclear.some(u => u.why === "Budget is not a number");
     const hasTimingUnclear = unclear.some(u => u.why === "Timing is not a date");
-
-    const missing = getMissingChecklist(input, projectType);
     missing.forEach(({ topic, question, priority }) => {
       if (topic === "Budget" && hasBudgetUnclear) return;
       if (topic === "Deadline" && hasTimingUnclear) return;
-      addQuestion(question, priority);
+      prioritizedRaw.push({ question, priority });
     });
 
-    const prioritizedQuestions = sortPrioritizedQuestions(prioritizedRaw);
     const deliv = buildDeliverables(confirmed, unclear, missing, []);
-
-    return {
+    const baseOut = {
       projectType,
       detectedType,
       confirmed,
       unclear,
       missing,
       deliverables: deliv.confirmedChecklist.map(d => d.text),
-      questions: prioritizedQuestions.map(q => q.question),
-      prioritizedQuestions,
+      prioritizedQuestions: prioritizedRaw,
+      questions: prioritizedRaw.map(q => q.question),
       mode: "rules"
     };
+    return reconcileWithDraftBrief(baseOut, input);
   }
 
   function applyProjectType(analysis, newType, originalText) {
@@ -872,15 +1105,16 @@
       }
     }
 
-    const prioritizedQuestions = sortPrioritizedQuestions(rawQuestions);
-    return {
+    const rawTypeOut = {
       ...analysis,
       detectedType: analysis.detectedType || detectProjectType(originalText),
       projectType: targetType,
       missing: mergedMissing,
-      prioritizedQuestions,
-      questions: prioritizedQuestions.map(q => q.question)
+      prioritizedQuestions: sortPrioritizedQuestions(rawQuestions),
+      questions: []
     };
+    rawTypeOut.questions = rawTypeOut.prioritizedQuestions.map(q => q.question);
+    return reconcileWithDraftBrief(rawTypeOut, originalText);
   }
 
   function normQuoteWs(str) {
@@ -1097,40 +1331,30 @@
 
     const replyConfirmedRaw = [];
     const replyUnclear = [];
+    const replyUnclearRecords = [];
+    const origSentences = split(orig);
+    const replySentences = split(reply);
 
-    split(reply).forEach(s => {
+    const origUnclearRecords = [];
+    origSentences.forEach((s, sentenceIdx) => {
+      if (PROMPT_INJECTION_RE.test(s)) return;
+      origUnclearRecords.push(...collectSentenceUnclear(s, sentenceIdx, "original"));
+    });
+
+    replySentences.forEach((s, rIdx) => {
       if (PROMPT_INJECTION_RE.test(s)) return;
 
-      const matchedRanges = [];
-      const sentenceUnclear = [];
-      for (const [re, why, ask] of VAGUE) {
-        const globalRe = new RegExp(re.source, re.flags.includes("g") ? re.flags : re.flags + "g");
-        let m;
-        while ((m = globalRe.exec(s)) !== null) {
-          const start = m.index;
-          const end = start + m[0].length;
-          if (matchedRanges.some(r => start < r.end && end > r.start)) continue;
-          matchedRanges.push({ start, end });
-          const term = m[0].trim();
-          const priority = UNCLEAR_PRIORITY[why] || "Important";
-          sentenceUnclear.push({
-            index: start,
-            quote: term,
-            why,
-            priority,
-            question: ask([term])
-          });
-        }
+      const sentenceUnclear = collectSentenceUnclear(s, origSentences.length + rIdx, "reply");
+      for (const u of sentenceUnclear) {
+        replyUnclear.push({
+          quote: u.quote,
+          why: u.why,
+          question: u.question,
+          priority: u.priority,
+          source: "reply"
+        });
+        replyUnclearRecords.push(u);
       }
-
-      sentenceUnclear.sort((a, b) => a.index - b.index);
-      sentenceUnclear.forEach(u => replyUnclear.push({
-        quote: u.quote,
-        why: u.why,
-        question: u.question,
-        priority: u.priority,
-        source: "reply"
-      }));
 
       const clauses = splitReplyClauses(s);
       for (const clause of clauses) {
@@ -1147,6 +1371,18 @@
               source: "reply"
             });
           }
+        }
+      }
+
+      if (!HEDGED.test(s) && !NEGATION_RE.test(s)) {
+        const assetM = ASSET_DELIVERY_RE.exec(s);
+        if (assetM && assetM[1] && isVerbatimIn(assetM[1], reply)) {
+          const clause = assetM[1].trim();
+          replyConfirmedRaw.push({
+            text: formatAssetConfirmedText(clause),
+            quote: clause,
+            source: "reply"
+          });
         }
       }
     });
@@ -1184,9 +1420,14 @@
     }
 
     const nonConflictReplyText = promotedFromReply.map(c => `${c.text} ${c.quote}`).join("\n");
-    const openOrigUnclear = base.unclear
-      .filter(u => !unclearResolvedByReply(u, nonConflictReplyText))
-      .map(u => ({ ...u, source: "original" }));
+    const openOrigRecords = origUnclearRecords.filter(u => !unclearResolvedByReply(u, nonConflictReplyText));
+    const openOrigUnclear = openOrigRecords.map(u => ({
+      quote: u.quote,
+      why: u.why,
+      question: u.question,
+      priority: u.priority,
+      source: "original"
+    }));
     const unclear = [...openOrigUnclear, ...replyUnclear];
 
     const projectType = opts && PROJECT_TYPES.some(t => t.id === opts.projectType)
@@ -1211,17 +1452,15 @@
       }
     };
     contradictions.forEach(c => addQ(c.question, "Blocker"));
-    unclear.forEach(u => addQ(u.question, u.priority));
+    buildQuestionsFromUnclear([...openOrigRecords, ...replyUnclearRecords]).forEach(uq => addQ(uq.question, uq.priority));
     missing.forEach(m => {
       if (m.topic === "Budget" && hasBudgetUnclear) return;
       if (m.topic === "Deadline" && hasTimingUnclear) return;
       addQ(m.question, m.priority);
     });
 
-    const prioritizedQuestions = sortPrioritizedQuestions(qRaw);
     const deliv = buildDeliverables(confirmed, unclear, missing, []);
-
-    return {
+    const out = {
       projectType,
       detectedType: base.detectedType,
       hasReply: true,
@@ -1231,13 +1470,14 @@
       unclear,
       missing,
       deliverables: deliv.confirmedChecklist.map(d => d.text),
-      questions: prioritizedQuestions.map(q => q.question),
-      prioritizedQuestions,
+      questions: qRaw.map(q => q.question),
+      prioritizedQuestions: qRaw,
       mode: "rules"
     };
+    return reconcileWithDraftBrief(out, orig);
   }
 
-  function resolveContradiction(analysis, cid, choice) {
+  function resolveContradiction(analysis, cid, choice, originalText) {
     if (!analysis || !Array.isArray(analysis.contradictions)) return analysis;
     const contradictions = analysis.contradictions.map(c => ({ ...c }));
     const target = contradictions.find(c => c.id === cid);
@@ -1270,7 +1510,7 @@
     const prioritizedQuestions = sortPrioritizedQuestions(remainingQ);
     const deliv = buildDeliverables(confirmed, analysis.unclear || [], missing, analysis.deliverables || []);
 
-    return {
+    const out = {
       ...analysis,
       confirmed,
       contradictions,
@@ -1279,6 +1519,7 @@
       prioritizedQuestions,
       questions: prioritizedQuestions.map(q => q.question)
     };
+    return typeof originalText === "string" && originalText ? reconcileWithDraftBrief(out, originalText) : out;
   }
 
   return {
@@ -1299,12 +1540,14 @@
     CONFIRMED_DELIV,
     GEN,
     DRAFT_BRIEF_FIELDS,
+    isFirstPersonRequester,
     detectProjectType,
     getProjectTypeLabel,
     normalizePriority,
     inferQuestionPriority,
     getMissingChecklist,
     sortPrioritizedQuestions,
+    reconcileWithDraftBrief,
     applyProjectType,
     recheckWithReply,
     resolveContradiction,

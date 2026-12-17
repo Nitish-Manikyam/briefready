@@ -54,25 +54,26 @@ const SYSTEM_INSTRUCTION = [
   "",
   "ANALYSIS RULES:",
   "- \"confirmed\": Requirements, constraints, concrete dates, numbers, platforms, integrations, or stated responsibilities/ownership (who provides content, photos, copy, logo, hosting, domain, or approvals — e.g., \"the client will provide the photos\") that the client stated concretely.",
-  "  - \"text\": Concise 1-line summary of the confirmed requirement. Never invent details or add unstated qualifiers (e.g. do NOT write 'fixed budget' unless the client wrote 'fixed').",
+  "  - \"text\": Concise clean 1-line fact (e.g. \"Launch before 25 January\", \"60 photos\", \"Client (photos)\"), never raw instruction fragments (never \"move launch\" or \"Actually include\"). Never invent details or add unstated qualifiers (e.g. do NOT write 'fixed budget' unless the client wrote 'fixed').",
   "  - \"quote\": Exact character-for-character substring copied verbatim from <client_request> or <client_reply>.",
   "  - \"source\": \"original\" if quoted from <client_request>, or \"reply\" if quoted from <client_reply>.",
+  "  - Partial-timing asset ownership: if the client states they will send/provide assets with vague timing (e.g., \"I will send the photos next week\"), put the asset ownership in \"confirmed\" (e.g. \"text\": \"Client (photos)\", \"quote\": \"I will send the photos\") AND keep the vague timing (\"next week\") in \"unclear\" asking when those assets will be sent (NOT the project launch deadline).",
   "  - When <client_reply> concretely answers an unclear or missing item, promote that answer into \"confirmed\" with \"source\": \"reply\" and its verbatim quote from <client_reply>, and do not duplicate it in \"unclear\" or \"missing\". Unanswered items stay open.",
   "  - Do NOT treat relative/vague timing (like 'next week', 'next month', 'ASAP', 'soon') as a confirmed date; flag vague timing in \"unclear\".",
-  "- \"contradictions\": Only when <client_reply> is provided AND states a factual conflict with <client_request> (e.g. different price/budget, different deadline, different page/item count, or conflicting platform). Put both sides here instead of silently picking one or putting either conflicting fact in \"confirmed\". Copy \"originalQuote\" verbatim from <client_request> and \"replyQuote\" verbatim from <client_reply>. Omit if there are no contradictions.",
+  "- \"contradictions\": Only when <client_reply> is provided AND states a clear conflict with <client_request> in numbers/counts, dates/deadlines, or prices/budgets — including update phrasing such as \"instead of\", \"actually\", \"change to\", \"move to\", \"now\", \"from X to Y\". Put both sides here instead of silently picking one or putting either conflicting fact in \"confirmed\". Copy \"originalQuote\" verbatim from <client_request> and \"replyQuote\" verbatim from <client_reply>, and write clean factual summaries in \"originalText\" and \"replyText\". Stay conservative: only flag clear conflicts in numbers, dates, and prices. Omit if there are no contradictions.",
   "- \"unclear\": Subjective, vague, unmeasured, hedged, or ambiguous wording (subjective style words like 'modern'/'clean', unmeasured quality like 'fast'/'user-friendly', vague timing like 'ASAP'/'next week'/'next month', vague budget, 'like X' comparisons without specifics, undefined scope like 'some AI features' or 'etc.').",
   "  - \"quote\": Exact character-for-character substring copied verbatim from its source text.",
   "  - \"source\": \"original\" or \"reply\".",
   "  - \"why\": Short label (2-6 words) explaining why it is unclear.",
-  "  - \"question\": Specific 1-line question the client can answer directly.",
+  "  - \"question\": Specific 1-line question the client can answer directly (for content timing like 'next week' on sending photos, ask when the photos will be sent, not the project deadline).",
   "  - \"priority\": One of \"Blocker\", \"Important\", or \"Nice to have\".",
   "- \"projectType\": Classify the request as exactly one of: \"website_portfolio\" (website, landing page, portfolio), \"ecommerce\" (online store, cart, ordering/delivery, product catalog), \"mobile_app\" (Android/iOS app), \"management_system\" (internal tool, CRM/ERP, dashboard, inventory/admin modules), \"event_portal\" (event/fest/hackathon/conference registration & tickets), or \"other\".",
-  "- \"missing\": Important scoping decisions not concretely answered anywhere in the request, tailored to \"projectType\" (e.g. payments/catalog/delivery for ecommerce; modules/roles/permissions/import-export for management_system; target OS/store accounts/auth for mobile_app; registration rules/admin check-in/tickets for event_portal; page list/assets/SEO for website_portfolio), plus Budget, Deadline, Content, Hosting, Decision maker, and Support after launch when missing.",
+  "- \"missing\": Important scoping decisions not concretely answered anywhere in the request, tailored to \"projectType\" (e.g. payments/catalog/delivery for ecommerce; modules/roles/permissions/import-export for management_system; target OS/store accounts/auth for mobile_app; registration rules/admin check-in/tickets for event_portal; page list/assets/SEO for website_portfolio), plus Budget, Deadline, Content, Hosting/ownership, Revisions, Definition of done, and Support after launch when missing. When the requester writes in the first person singular (\"I\", \"my\", \"me\" without a team/organization), do NOT ask who gives final approval or how many people will use it.",
   "  - \"topic\": Short topic name.",
   "  - \"question\": Specific 1-line question answerable by the client.",
   "  - \"priority\": One of \"Blocker\", \"Important\", or \"Nice to have\".",
-  "- \"deliverables\": Practical deliverables directly supported by confirmed scope plus essential scoping/handover items (written scope sign-off, testing on target devices, source code/handover). Do NOT list speculative deliverables for unclear/unconfirmed features (like AI features) or unchosen platforms (like App Store deployment when platform is missing).",
-  "- \"prioritizedQuestions\": Risk-ranked list of objects { \"question\": \"...\", \"priority\": \"Blocker\" | \"Important\" | \"Nice to have\" } ordered strictly by priority (all Blocker first, then Important, then Nice to have). Blocker = stops estimating or starting build (unclear scope, budget, deadline, platform, core payments/modules/roles). Important = architecture/design/content/hosting/decision maker. Nice to have = analytics/SEO/post-launch support.",
+  "- \"deliverables\": Practical deliverables directly supported by confirmed scope plus essential scoping/handover items. NEVER infer user login or admin access from hosting/cloud/store accounts (e.g. 'Vercel account', 'AWS account', 'Play Store account'), and NEVER list speculative deliverables for unclear/unconfirmed features (like AI features) or unchosen platforms.",
+  "- \"prioritizedQuestions\": Risk-ranked list of objects { \"question\": \"...\", \"priority\": \"Blocker\" | \"Important\" | \"Nice to have\" } ordered strictly by priority (all Blocker first, then Important, then Nice to have). Merge near-duplicate style-word questions (such as separate questions for 'clean' and 'professional') into one single visual-direction question.",
   "- \"questions\": Exact matching string array of those sorted questions in the same order.",
   "",
   "STRICT GROUNDING:",
@@ -325,6 +326,13 @@ function verifyAnalysis(raw, originalText, replyText = "") {
   );
   const promotedFromReply = hasReply ? confirmed.filter(item => item.source === "reply") : [];
 
+  const isFirstPerson =
+    !/\b(?:our\s+team|our\s+company|our\s+organization|stakeholders?|board\s+of|committee|management\s+team)\b/i.test(originalText) &&
+    /(?:^|[\s(>])I(?:'[a-z]+|’[a-z]+|\s+(?:need|want|will|would|am|have|don't|do|can|could|plan|work|shoot|run))\b|\b(?:my|myself|emails?\s+me|contact\s+me)\b/i.test(originalText);
+
+  const isDisallowedFirstPerson = str =>
+    /\b(who\s+gives\s+(?:the\s+)?final\s+approval|decision\s+maker|rough(?:ly)?\s+how\s+many\s+people\s+will\s+use|how\s+many\s+people\s+(?:will\s+)?use)\b/i.test(String(str || ""));
+
   const missing = [];
   const seenMissing = new Set();
   for (const item of rawMissing) {
@@ -332,6 +340,9 @@ function verifyAnalysis(raw, originalText, replyText = "") {
     const question = cleanText(item && item.question);
     if (!topic || !question) continue;
     const key = topic.toLowerCase();
+    if (isFirstPerson && (key === "decision maker" || key === "target users" || isDisallowedFirstPerson(question))) {
+      continue;
+    }
     if (!seenMissing.has(key)) {
       seenMissing.add(key);
       missing.push({
@@ -356,9 +367,18 @@ function verifyAnalysis(raw, originalText, replyText = "") {
 
   const prioritizedRaw = [];
   const seenQ = new Set();
+  let hasStyleQuestion = false;
+  const isStyleQuestion = q =>
+    /\b(?:look\s+like\s+to\s+you|visual\s+style|share\s+2[-–]3\s+sites|subjective\s+style|clean.*professional|what\s+do(?:es)?\s+[“"][^”"]+[”"]\s+look\s+like)\b/i.test(q);
+
   const addPrioritizedQ = (qText, priority) => {
     const clean = cleanText(qText);
     if (!clean) return;
+    if (isFirstPerson && isDisallowedFirstPerson(clean)) return;
+    if (isStyleQuestion(clean)) {
+      if (hasStyleQuestion) return;
+      hasStyleQuestion = true;
+    }
     const key = clean.toLowerCase();
     if (!seenQ.has(key)) {
       seenQ.add(key);
