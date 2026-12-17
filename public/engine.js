@@ -17,7 +17,8 @@
 
   const REPLY_SAMPLES = {
     s1: "Android mobile app only. Fixed budget is Rs. 80,000 and launch deadline is 20 February. Restaurant team will upload all menu photos and prices. Include 2 rounds of revisions, hosted on our AWS account.",
-    s2: "Fixed budget is Rs. 25,000, hosted on our existing Vercel account. I will provide all photos by Friday, and include 2 rounds of revisions. Design should be minimal black and white with a 3-column grid."
+    s2: "Fixed budget is Rs. 25,000, hosted on our existing Vercel account. I will provide all photos by Friday, and include 2 rounds of revisions. Design should be minimal black and white with a 3-column grid.",
+    conflict: "Actually include 60 photos instead of 40 and move launch before 25 January. Fixed budget is Rs. 25,000, hosted on our Vercel account."
   };
 
   const PROJECT_TYPES = [

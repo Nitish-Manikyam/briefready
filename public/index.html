@@ -22,7 +22,12 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.55 "Public Sans",system-ui,sans-serif}
 header{max-width:1180px;margin:0 auto;padding:28px 20px 8px}
 h1{font:700 2.125rem/1.1 Newsreader,Georgia,serif;margin:0}
-header p{margin:6px 0 0;color:var(--mute);max-width:60ch}
+header p{margin:6px 0 0;color:var(--mute);max-width:65ch}
+.intro-line{color:var(--ink);font-weight:600;margin-top:4px}
+.judge-guide{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 14px;max-width:68ch}
+.judge-guide summary{cursor:pointer;font-weight:600;color:var(--ink);padding:4px 0;list-style-position:outside}
+.judge-guide ol{margin:8px 0 4px;padding-left:20px;list-style:decimal;color:var(--mute);font-size:.9375rem;line-height:1.5}
+.judge-guide li{display:list-item;border:0;padding:2px 0}
 main{max-width:1180px;margin:0 auto;padding:16px 20px 60px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px;align-items:start}
 @media(max-width:900px){main{grid-template-columns:1fr}}
 @media(max-width:480px){header{padding:20px 14px 6px}main{padding:12px 14px 48px;gap:16px}.panel,section.s{padding:14px}}
@@ -114,7 +119,16 @@ mark.pulse{box-shadow:0 0 0 2px var(--ink)}
 <body>
 <header>
 <h1>BriefReady</h1>
-<p>Paste a vague project request. Get a draft brief that separates what is settled from what is unclear, with the questions to ask the client. <strong>No account or login required.</strong></p>
+<p>Paste a vague project request. Get a draft brief that separates what is settled from what is unclear, with the questions to ask the client.</p>
+<p class="intro-line">No account or login required. Paste a request or click an example.</p>
+<details id="judge-guide" class="judge-guide">
+<summary>Test it in 2 minutes</summary>
+<ol>
+<li>Click <strong>Restaurant app</strong> (or paste a request).</li>
+<li>Click a <strong>question or quote</strong> and edit a line inline.</li>
+<li>Click <strong>Try reply example</strong> (or paste a client reply), click <strong>Re-check with reply</strong>, then <strong>Copy brief</strong>.</li>
+</ol>
+</details>
 </header>
 <main>
 <div class="panel in">
@@ -134,7 +148,7 @@ mark.pulse{box-shadow:0 0 0 2px var(--ink)}
 <span class="err" id="reply-err" role="alert" aria-live="polite"></span>
 <span class="cnt" id="reply-cnt">0 / 6000</span>
 </div>
-<div class="row"><button class="go" id="recheck" type="button">Re-check with reply</button><button id="reply-sample" type="button">Try reply example</button></div>
+<div class="row"><button class="go" id="recheck" type="button">Re-check with reply</button><button id="reply-sample" type="button">Try reply example</button><button id="reply-conflict" type="button">Try conflict example</button></div>
 </div>
 <div id="loading-note" class="loading-note" role="status" aria-live="polite" hidden><span class="spinner" aria-hidden="true"></span><span>Analysis in progress — reviewing the request with AI (automatic fallback ready if needed)…</span></div>
 <p class="privacy">No account or login required. Requests are sent to the Gemini API to draft the brief (with verified verbatim quotes and a local rule-based fallback) and are not stored by BriefReady.</p>
@@ -143,7 +157,7 @@ mark.pulse{box-shadow:0 0 0 2px var(--ink)}
 <div id="out" aria-live="polite"><div class="panel empty"><h2>Ready in 3 quick steps</h2><p style="margin:0">Turn a messy message into a verified, editable brief.</p><ol><li><strong>Paste a request</strong> on the left or click <em>Restaurant app</em> / <em>Portfolio site</em>.</li><li><strong>Review verified facts</strong> &mdash; confirmed quotes, unclear phrasing, missing decisions sorted by <em>Blocker</em> / <em>Important</em> / <em>Nice to have</em>, and a <em>Draft brief</em> where unconfirmed fields read <em>To be confirmed</em>.</li><li><strong>Edit &amp; export</strong> any line inline, adjust the detected project type, or paste a client reply to re-check and export Markdown.</li></ol></div></div>
 </main>
 <div class="toast" id="toast" role="status"></div>
-<script src="./engine.js?v=9"></script>
+<script src="./engine.js?v=10"></script>
 <script>
 const MIN_CHARS=15,MAX_CHARS=6000,API_TIMEOUT_MS=19500;
 const EMPTY_GUIDE_HTML='<div class="panel empty"><h2>Ready in 3 quick steps</h2><p style="margin:0">Turn a messy message into a verified, editable brief.</p><ol><li><strong>Paste a request</strong> on the left or click <em>Restaurant app</em> / <em>Portfolio site</em>.</li><li><strong>Review verified facts</strong> &mdash; confirmed quotes, unclear phrasing, missing decisions sorted by <em>Blocker</em> / <em>Important</em> / <em>Nice to have</em>, and a <em>Draft brief</em> where unconfirmed fields read <em>To be confirmed</em>.</li><li><strong>Edit &amp; export</strong> any line inline, adjust the detected project type, or paste a client reply to re-check and export Markdown.</li></ol></div>';
@@ -214,6 +228,7 @@ if(loadingNote)loadingNote.hidden=!busy;
 $("#s1").disabled=busy;
 $("#s2").disabled=busy;
 if($("#reply-sample"))$("#reply-sample").disabled=busy;
+if($("#reply-conflict"))$("#reply-conflict").disabled=busy;
 }
 
 function isWordChar(ch){return Boolean(ch&&WORD_CHAR_RE.test(ch));}
@@ -669,6 +684,15 @@ updateCounter();
 run({skipConfirm:true,withReply:true});
 });
 
+$("#reply-conflict").addEventListener("click",()=>{
+if(isDrafting)return;
+if(!confirmDiscardEdits())return;
+$("#req").value=SAMPLES.s2;
+$("#reply").value=REPLY_SAMPLES.conflict;
+updateCounter();
+run({skipConfirm:true,withReply:true});
+});
+
 document.addEventListener("click",e=>{
 const resBtn=e.target.closest("[data-resolve]");
 if(resBtn&&currentResult){
@@ -743,6 +767,7 @@ if(activeController){activeController.abort();activeController=null;}
 setLoading(false);
 });
 
+try{const g=$("#judge-guide");if(g&&window.innerWidth>900)g.open=true;}catch{}
 try{const v=localStorage.getItem("br_req");if(v)$("#req").value=v;const r=localStorage.getItem("br_reply");if(r)$("#reply").value=r;}catch{}
 updateCounter();
 </script>

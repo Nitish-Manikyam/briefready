@@ -2,7 +2,9 @@
 
 **From a vague client request to a brief you can trust.**
 
-BriefReady turns a raw, ambiguous client message into an editable **Draft brief** and **Deliverables checklist** built strictly from confirmed details (marking unresolved fields as `To be confirmed`), alongside **Confirmed requirements**, **Unclear wording**, **Decisions still missing**, highlighted **Original request**, **Suggested (unconfirmed)** ideas, and **Questions to ask the client**. **No account or login required.**
+BriefReady turns a raw, ambiguous client message into an editable **Draft brief** and **Deliverables checklist** built strictly from confirmed details (marking unresolved fields as `To be confirmed`), alongside **Confirmed requirements**, **Unclear wording**, **Decisions still missing**, highlighted **Original request**, **Suggested (unconfirmed)** ideas, and **Questions to ask the client**.
+
+**No account or login required. Paste a request or click an example.**
 
 - **Live URL:** https://briefready-orpin-mu.vercel.app/
 - **Repository URL:** https://github.com/Nitish-Manikyam/briefready
@@ -12,9 +14,9 @@ BriefReady turns a raw, ambiguous client message into an editable **Draft brief*
 
 ## How a Judge Can Test This in 2 Minutes
 
-1. Open **https://briefready-orpin-mu.vercel.app/** (no login required) and click **Restaurant app** (or paste any project request) and wait for the **`AI draft`** badge.
-2. Check **Draft brief** and **Deliverables checklist**: confirm only facts grounded in the pasted text appear (unresolved items read `To be confirmed`), click a quote reference to pulse its highlight in **Original request**, and verify unconfirmed ideas sit separately under **Suggested, not confirmed by the client**.
-3. Edit any line inline, tick a deliverable, and click **Copy brief** or **Download .md** to export the edited Markdown (excluding unconfirmed suggestions). *(Optional: block `/api/analyze` in DevTools Network tab and click **Draft the brief** again to see the automatic **`Rule-based draft (AI unavailable)`** fallback.)*
+1. Open **https://briefready-orpin-mu.vercel.app/** (**No account or login required. Paste a request or click an example.**) and click **Restaurant app** (wait for the **`AI draft`** badge).
+2. Click any quote or prioritised question, check **Draft brief** and **Deliverables checklist** (`To be confirmed` for unresolved fields; unconfirmed suggestions isolated below), and edit a line inline.
+3. Click **Try reply example** (or **Try conflict example**), click **Re-check with reply**, then click **Copy brief** or **Download .md**. *(Optional: block `/api/analyze` in DevTools Network tab to inspect the automatic **`Rule-based draft (AI unavailable)`** fallback.)*
 
 ---
 
