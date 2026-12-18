@@ -5,7 +5,7 @@
 - **Repository URL:** https://github.com/Nitish-Manikyam/briefready
 - **Access:** **No account or login required. Paste a request or click an example.**
 
-> **Deployment status note:** Build `2183fc1` was pushed and verified live on `https://briefready-orpin-mu.vercel.app/` (`engine.js?v=11`, `aiConfigured: true`, `"Try conflict example (both boxes)"`, and `4/4` synthetic dev cases running in live `AI` mode). Follow-up gap fixes discovered during that live-AI vs rules comparison (`972856a`, `434efc6`, `9ad71c9`, plus these docs updates) are verified locally (`24/24` unit/HTTP checks) and held on local `main` awaiting confirmation to push.
+> **Deployment status note:** Build `35960d4` was pushed and verified live on `https://briefready-orpin-mu.vercel.app/` (`engine.js?v=11`, `aiConfigured: true`, `"Try conflict example (both boxes)"`, zero errors). Follow-up timeout hardening (`12s` per attempt / `25s` server total / `27s` frontend wait), the separate 6-case **SYNTHETIC held-out suite** (`tests/held-out.json`, evaluated untuned in rules mode), real-request hand-labelling docs, and these updates are verified locally (`24/24` unit/HTTP checks) and held on local `main` awaiting confirmation to push.
 
 ---
 
@@ -93,7 +93,7 @@ PASS: Static assets and /health endpoints respond correctly
 PASS: /health?probe=ai never calls Gemini unless HEALTH_PROBE_KEY is set and matches
 PASS: POST /api/analyze enforces validation and falls back cleanly without API key
 PASS: POST /api/analyze verifies mocked Gemini response, handles API failures, never logs text, and enforces rate limit
-PASS: POST /api/analyze defaults to 18s total / 8s per-attempt timeout and uses second model when slow first attempt aborts
+PASS: POST /api/analyze defaults to 25s total / 12s per-attempt timeout and uses second model when slow first attempt aborts
 PASS: POST /api/analyze handles client reply re-check, <client_reply> untrusted tagging, and drops unverified reply quotes
 PASS: Improvement 3 evaluation harness skips [TODO] placeholders and scores grounding, false confirmations, and gap recall
 PASS: Step 3 regression (Portfolio + conflict reply): fixes contradictions, clean facts, Vercel-account deliverables, photo timing, and smart questions in AI & rules
@@ -115,8 +115,8 @@ Verified in headless Chromium against the local dev server in Round 3:
 - **Step 3 fixes browser check (`http://localhost:3100/`):** Verified **Try conflict example (both boxes)** rendered `Contradictions to resolve` (`Count (photos)` + `Deadline`), highlighted both unresolved fields inside `Draft brief` (`Pages or scope` and `Deadline`), set `Content provided by` to `Client (photos)`, suppressed `Decision maker` / `Target users`, excluded `User login / admin access` from `Deliverables checklist`, asked when photos will be sent for `"next week"`, and merged style/Squarespace into one question. Resolving both contradictions via `Use reply` updated `Deadline` to `"Launch before 25 January"`, `Pages or scope` to `"About page; 60 photos"`, added `Image gallery (matching stated scope)`, triggered `"Brief copied"`, and passed `375x812` mobile viewport (`0` horizontal overflow across `72` elements, `#judge-guide` collapsed by default, `0` console/network errors).
 - **Accessibility color contrast check:** Calculated WCAG luminance ratios across light and dark themes for all new priority and source pill badges (`5.23:1`–`7.50:1`, above `4.5:1` AA threshold).
 
-### 4. Round 3 Live-AI vs Rules Check (4 SYNTHETIC Development Checks)
-Executed on `https://briefready-orpin-mu.vercel.app/api/analyze` (`2183fc1`, spaced `14000 ms` apart). **All 4 cases are SYNTHETIC development checks — NOT real requests and NOT the Improvement 3 evaluation:**
+### 4. Round 3 Live-AI vs Rules Check (4 SYNTHETIC Tuning Cases)
+Executed on `https://briefready-orpin-mu.vercel.app/api/analyze` (`2183fc1`, spaced `14000 ms` apart). **Honesty note:** The code fixes in `972856a`, `434efc6`, and `9ad71c9` were **tuned on these 4 SYNTHETIC development checks** (`synth-01`–`synth-04`). These cases are **not** real requests and **not** the Improvement 3 evaluation:
 
 | Case (SYNTHETIC dev check) | Live Mode | AI Time | Contradictions (AI vs Rules @ check -> Post-Fix Rules) | Promoted from Reply (AI vs Rules -> Post-Fix) | False Contradictions | Failed AI Quotes |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -130,7 +130,19 @@ Executed on `https://briefready-orpin-mu.vercel.app/api/analyze` (`2183fc1`, spa
   2. On `synth-04`, rules mode initially missed `"I will write and share the text copy"` and merged `"2 rounds of revisions and WhatsApp booking alerts"` into one clause; fixed `ASSET_DELIVERY_RE` and `splitReplyClauses`.
   3. On `synth-01` and `synth-02`, AI output omitted the main project type on `synth-01` / used `"boutique store"` on `synth-02` and paraphrased a contact form as `"email notifications"` (triggering `"Automated reminder / notification integration"`) while writing `"Hosting: Vercel"`; updated `DRAFT_BRIEF_FIELDS`, `CONFIRMED_DELIV`, and `SYSTEM_INSTRUCTION` without modifying `findVerifiedQuote` or verifier rejection thresholds.
 
-### 5. Baseline Round 2 Live Gemini Evaluation (`tests/run.js`, 10 SYNTHETIC dev cases)
+### 5. Separate Held-Out Check (6 NEW SYNTHETIC Held-Out Checks — Untuned Rules Mode)
+Executed via `node tests/run-heldout.js` (`tests/held-out.json`) strictly **without** tuning `public/engine.js` on these inputs (**all 6 cases are SYNTHETIC held-out checks — NOT real requests and NOT the Improvement 3 evaluation**; live-AI comparison awaits quota approval):
+
+| Case (SYNTHETIC held-out check) | Key Traits | Rules Type Detected | Conflicts Found (Actual / Expected) | Promoted from Reply | Failed Quotes | Honest Raw Notes (Untuned) |
+| --- | --- | --- | --- | --- | --- | --- |
+| `ho-01`: Staff payroll/attendance portal | Management system, 3-way conflict reply | `management_system` | `2 / 3` | `2` | `0` | Caught Budget (`90k` vs `75k`) & Deadline (`18 Apr` vs `30 May`); missed `35 vs 50 staff members` (`staff members` unit absent from regex) |
+| `ho-02`: College tech fest registration | Event portal, `from..to` + `change to` + passive timing | `event_portal` | `1 / 2` | `1` | `0` | Caught Deadline (`5 Feb` vs `14 Feb`); missed `200 vs 450 participants` (`participants` unit absent); missed passive `"will be provided by"` for `Content provided by`; caught `"next week"` unclear |
+| `ho-03`: Habit-tracking iOS app | Mobile app, non-conflicting reply + reply negation | `mobile_app` | `0 / 0` | `4` | `0` | Zero false conflicts; `"developer account"` did not trigger login; `"No Android version"` promoted verbatim as stated platform restriction |
+| `ho-04`: Tax firm onboarding portal | Single-turn, multi-item negation (`payments, SMS`) | `management_system` | `0 / 0` | `0` | `0` | `"do not need any online payments, subscriptions, or automated SMS alerts"` correctly suppressed false payment/SMS deliverables |
+| `ho-05`: First-person architecture site | Website portfolio, `"I"`/`"my"`, non-conflicting reply | `website_portfolio` | `0 / 0` | `3` | `0` | First-person approval & crowd-size questions suppressed (`Q=6`); `"drawings"` / curly `"I’ll deliver ... soon"` missed `Content provided by` |
+| `ho-06`: B2B wholesale snack store | E-commerce, same price (`Rs. 65k` vs `65k`), reply negation | `ecommerce` | `0 / 0` | `3` | `0` | Correctly avoided false budget conflict when reply confirmed same `Rs. 65,000` amount; `"do not include subscription billing"` cleanly excluded; `"SKU sheet"` missed `Content provided by` |
+
+### 6. Baseline Round 2 Live Gemini Evaluation (`tests/run.js`, 10 SYNTHETIC dev cases)
 Executed during Round 2 against deployed build `dc7bfbf` (with 12s timeout before Round 2's 18s upgrade). **All 10 requests in `tests/requests.json` are SYNTHETIC dev cases, not real client requests:**
 - `7 / 10` ran in AI mode (`3210`–`5208 ms`, avg `4157 ms`); `3 / 10` (`req-05`, `req-06`, `req-09`) hit the earlier `12s` timeout and fell back gracefully to `public/engine.js`; **`0` failed quotes** across all 10 cases. *(No accuracy `%` is claimed from synthetic cases without ground-truth labels.)*
 
@@ -158,7 +170,7 @@ Browser (public/index.html + public/engine.js)
    │
    ├── POST /api/analyze ──▶ Serverless Handler (api/analyze.js)
    │                            ├── 1. JSON body (<=64KB / HTTP 413), validation (15–6000 chars) & IP limit (10/min when configured)
-   │                            ├── 2. <client_request> / <client_reply> isolation + Gemini REST API (18s total / 8s per attempt)
+   │                            ├── 2. <client_request> / <client_reply> isolation + Gemini REST API (1 single call per analyze/re-check; 25s total / 12s per attempt; 27s client wait)
    │                            ├── 3. Server-side verbatim quote verifier (source-checked on original & reply; contradictions verified on both sides)
    │                            └── 4. Returns mode: "ai" OR { error: "ai_unavailable", reason, retryAfterSec }
    │
@@ -211,7 +223,7 @@ Source: [`survey-evidence.md`](survey-evidence.md) *(Round 2 anonymous 5-respond
 ## Known Limitations
 
 - **Real labelled evaluation set pending team input:** `tests/score-real.js` and `tests/real-requests.json` are implemented and verified with fixtures, but real anonymised labelled client requests remain `[TODO]`. No accuracy percentage is fabricated or claimed.
-- **Round 3 live-AI check covered 4 SYNTHETIC dev cases (`2183fc1`), with follow-up prompt/rules fixes awaiting final push:** All 4 synthetic dev cases ran cleanly in `ai` mode (`7062–8543 ms`, `0` failed quotes); follow-up prompt guidance (`api/analyze.js`) and rules parity fixes (`public/engine.js`) are verified locally (`24/24` tests) and held on local `main` until push confirmation.
+- **Round 3 timeouts raised after live tuning checks:** Live checks on `synth-01`–`synth-04` took `7062–8543 ms`, close to the old `8s` attempt ceiling; per-attempt timeout is now `12000 ms` inside a `25000 ms` total budget with a `27000 ms` client wait (`be2fb11`), awaiting push confirmation. Separate **SYNTHETIC held-out checks** (`tests/held-out.json`) were run untuned in rules mode (`0` failed quotes) and await quota confirmation for live AI comparison.
 - **Rule-engine English & regex heuristics:** Fallback mode handles English scoping cues deterministically; non-English requests safely produce general `Missing` questions without false confirmations, while deeper semantic understanding relies on AI mode.
 - **Gemini free-tier quota & cold-start limiter:** Free-tier `RPM`/`RPD` limits can trigger automatic fallback during spikes, and the in-memory `10`/min IP limiter resets across serverless instances.
 - **Conservative rule-based contradiction scope:** Rule-based contradiction detection flags explicit numeric, budget/price, date, and platform swaps conservatively to prevent false alerts; subtle semantic conflicts require AI mode or human review.

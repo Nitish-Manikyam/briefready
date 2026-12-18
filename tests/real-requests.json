@@ -2,13 +2,16 @@
   "_note": "[TODO: Replace template entry below with anonymised REAL vague client requests collected with consent. NEVER mix synthetic tests/requests.json cases into this file.]",
   "_instructions": {
     "privacy": "Remove all real names, phone numbers, emails, brand/domain names, and identifying details before saving. Obtain explicit consent from the contributor.",
-    "howToLabel": [
-      "1. Set id (e.g. 'real-01'), short label, source (e.g. 'freelance developer DM, consented'), and expected projectType ('website_portfolio' | 'ecommerce' | 'mobile_app' | 'management_system' | 'event_portal' | 'other').",
-      "2. Paste the anonymised client request text in 'text' and remove '\"isTodo\": true'.",
-      "3. Fill expected.confirmedDetails with each fact concretely stated in 'text' (each item can be a phrase string or { label, keywords: [...], quote }).",
-      "4. Fill expected.vagueOrHedged with vague/subjective/hedged phrases in 'text' that MUST NOT be placed in Confirmed (e.g. 'modern', 'ASAP', 'budget is flexible', 'maybe').",
-      "5. Fill expected.unclearGaps with unclear phrases expected in Unclear, and expected.missingGaps with missing decision topics expected in Missing.",
-      "6. Run: node tests/score-real.js --mode=rules  (and after approval for Gemini quota, --url=http://localhost:3000 --delay=13500 --mode=both)."
+    "fieldsForEachRealRequest": {
+      "text": "The anonymised client request text (15-6000 chars). Remove '\"isTodo\": true' once filled.",
+      "expected.confirmedDetails": "What the request CLEARLY STATES (can be short phrase strings or { label, keywords, quote }).",
+      "expected.unclearGaps": "What is UNCLEAR (vague, subjective, relative timing, or hedged phrases from the request).",
+      "expected.vagueOrHedged": "Vague/hedged phrases that MUST NOT be put into Confirmed (overlap with unclearGaps is fine).",
+      "expected.missingGaps": "What is MISSING (missing scoping decisions such as Budget, Deadline, Content, Revisions, Definition of done, Hosting)."
+    },
+    "commands": [
+      "Rules mode score: node tests/score-real.js --mode=rules",
+      "Live AI vs rules (after quota approval): node tests/score-real.js --url=https://briefready-orpin-mu.vercel.app --delay=14000 --mode=both"
     ]
   },
   "status": "[TODO: real anonymised freelancer/client requests not yet added]",

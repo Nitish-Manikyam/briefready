@@ -24,7 +24,7 @@ BriefReady turns a raw, ambiguous client message into an editable **Draft brief*
 
 1. **Paste, Reply & Validate:** The user pastes a client message (and optionally a client’s follow-up reply under **Client’s reply (optional)**) or uses built-in examples in [`public/index.html`](public/index.html). Both client and server enforce a `15`–`6000` character range on requests (and `6000` max on replies), reject `> 64 KB` JSON payloads with HTTP `413` JSON, and rate-limit AI-configured requests to `10` per minute per IP.
 2. **Untrusted-Input Framing:** [`api/analyze.js`](api/analyze.js) wraps the request inside `<client_request>...</client_request>` tags (and optional follow-up answers inside `<client_reply>...</client_reply>`) with a system instruction treating all client text strictly as data and ignoring embedded prompt injections.
-3. **Server-Side AI Analysis (Project-Type-Aware & Reply-Aware):** When `GEMINI_API_KEY` is configured, `POST /api/analyze` calls Google’s Gemini REST API (`v1beta/models/{model}:generateContent`) requesting structured JSON matching the shared schema under an `18s` total budget (`8s` per model attempt via `AbortSignal.any` + `AbortSignal.timeout`). It detects one of 6 project types (`website_portfolio`, `ecommerce`, `mobile_app`, `management_system`, `event_portal`, `other`), sorts gaps and questions by priority (`Blocker`, `Important`, `Nice to have`), promotes answered reply items, and flags factual conflicts.
+3. **Server-Side AI Analysis (Project-Type-Aware & Reply-Aware):** When `GEMINI_API_KEY` is configured, `POST /api/analyze` sends **1 single Gemini REST API call** (`v1beta/models/{model}:generateContent`) covering `<client_request>` (and `<client_reply>` when **Re-check with reply** is clicked—no double call) under a `25s` total budget (`12s` per model attempt via `AbortSignal.any` + `AbortSignal.timeout`; frontend waits `27s`). It detects one of 6 project types (`website_portfolio`, `ecommerce`, `mobile_app`, `management_system`, `event_portal`, `other`), sorts gaps and questions by priority (`Blocker`, `Important`, `Nice to have`), promotes answered reply items, and flags factual conflicts.
 4. **Code-Enforced Verbatim Quote Verification:** Every `quote` returned in `confirmed` and `unclear` must appear verbatim in its claimed source (`original` or `reply`, checked with whitespace normalization and mapped back to the exact original substring). Contradictions are only kept when **both** `originalQuote` and `replyQuote` pass verbatim verification in their respective texts. Unverified items are dropped; if more than half fail (or zero verified quoted items remain), the AI response is rejected.
 5. **Automatic Rule-Based Fallback with Reason Diagnostics:** If `GEMINI_API_KEY` is unconfigured (`reason: "not_configured"`, without consuming IP rate-limit quota), rate limited (`429`, `reason: "rate_limited"`, `retryAfterSec`), timed out (`timeout`), upstream error (`upstream_error`), or rejected by the verifier (`verification_failed`), `/api/analyze` returns `{ "error": "ai_unavailable", "reason": "..." }`. The browser runs [`public/engine.js`](public/engine.js) (`analyse` or `recheckWithReply`, manual `#ptype-select` re-scoping via `applyProjectType`, conservative conflict resolution via `resolveContradiction`) and displays a clear **`Rule-based draft (AI unavailable)`** badge with a contextual explanation banner.
 6. **Confirmed-Only Draft Brief, Checklist, Safety & Export:** `buildDraftBrief(confirmed)` populates 10 fixed editable fields (`Project type or deliverable`, `Pages or scope`, `Key features`, `Content provided by`, `Responsibilities`, `Deadline`, `Definition of done`, `Budget`, `Revisions`, `Platform or hosting`) strictly from `confirmed` items (HTML tags stripped cleanly via `stripHtmlTags`, unresolved fields set to exact **`To be confirmed`**). `buildDeliverables(...)` isolates unconfirmed AI/rule ideas into **Suggested, not confirmed by the client** (excluded from Markdown export). Whole-word Unicode `\p{L}\p{N}_` highlighting (`mark.c` / `mark.u`), edit-loss warnings (`beforeunload` + `confirmDiscardEdits()`), `pageshow` bfcache reset, and blank-row filtering on **Copy brief** / **Download .md** protect the workflow.
@@ -39,14 +39,16 @@ BriefReady turns a raw, ambiguous client message into an editable **Draft brief*
 │   ├── engine.js           # Deterministic rule engine, project types, priorities, reply re-check, brief/checklist builders
 │   └── favicon.svg         # App icon
 ├── api/
-│   ├── analyze.js          # Serverless POST /api/analyze (validate → 18s/8s Gemini → verbatim verify → JSON)
+│   ├── analyze.js          # Serverless POST /api/analyze (validate → 25s/12s Gemini → verbatim verify → JSON)
 │   └── health.js           # Serverless GET /health & /api/health (?probe=ai gated behind HEALTH_PROBE_KEY)
 ├── scripts/
 │   └── dev-server.js       # Zero-dependency local HTTP dev server mirroring Vercel static + serverless routing
 ├── tests/
 │   ├── requests.json       # 10 SYNTHETIC dev test cases (NOT real client requests or survey data)
+│   ├── held-out.json       # 6 NEW SYNTHETIC held-out cases (separate & untuned; NOT real requests)
 │   ├── real-requests.json  # [TODO] Real anonymised labelled evaluation corpus template + labelling instructions
 │   ├── run.js              # Live/local batch runner (rules vs AI quote check & latency comparison)
+│   ├── run-heldout.js      # Held-out runner (`npm run heldout` runs rules mode cleanly with 0 AI calls)
 │   ├── score-real.js       # Improvement 3 evaluation harness (Confirmed grounding, vague false confirmations, gap recall)
 │   └── unit.js             # Automated unit and HTTP integration test suite (24 tests)
 ├── vercel.json             # Vercel static public/ + api/ routing (/health → /api/health) and security headers
@@ -130,13 +132,46 @@ npm test
 npm run score:real
 ```
 
-- `npm test` (`node tests/unit.js`) runs **24 automated unit and HTTP integration checks** (rule engine, Confirmed-only brief/checklist, responsibilities, project types + priorities, client reply re-check + contradictions, Step 3 portfolio + conflict regression, live-AI comparison gap fixes across AI & rules, validation + HTTP `413` + rate limits + fallback reason codes, gated `/health?probe=ai`, mocked Gemini responses & dual-model timeout fallback, emoji/Devanagari/long-line/burst resilience, and Improvement 3 harness tests).
-- `npm run score:real` (`node tests/score-real.js`) runs the Improvement 3 evaluation harness against `tests/real-requests.json` (skips `[TODO]` template items and refuses to report fabricated metrics until real labelled requests are supplied). Once real requests are filled in:
-  ```bash
-  node tests/score-real.js --mode=rules
-  node tests/score-real.js --url=http://localhost:3000 --delay=13500 --mode=both
-  ```
+- `npm test` (`node tests/unit.js`) runs **24 automated unit and HTTP integration checks** (rule engine, Confirmed-only brief/checklist, responsibilities, project types + priorities, client reply re-check + contradictions, single-call reply check, `12s / 25s / 27s` timeout margins & fallback, Step 3 portfolio + conflict regression, live-AI tuning fixes, validation + HTTP `413` + rate limits + fallback reason codes, gated `/health?probe=ai`, mocked Gemini responses & dual-model fallback, emoji/Devanagari/long-line/burst resilience, and Improvement 3 harness tests).
+- `npm run heldout` (`node tests/run-heldout.js`) evaluates the **6 NEW SYNTHETIC held-out cases** (`tests/held-out.json`) in untuned rules mode (`--with-ai --delay=14000` compares against live AI when approved).
+- `npm run score:real` (`node tests/score-real.js`) runs the Improvement 3 evaluation harness against `tests/real-requests.json` (skips `[TODO]` template items and refuses to report fabricated metrics until real labelled requests are supplied).
 - `npm run eval -- http://localhost:3000 --delay=13500` (`node tests/run.js`) runs the batch rules-vs-AI comparison against the **10 SYNTHETIC dev cases** in `tests/requests.json` (wait `>= 13500 ms` between requests for Gemini free-tier RPM limits).
+
+### How to Fill Real Requests by Hand (Improvement 3)
+
+Once you have collected anonymised real client requests (with consent, stripping all personal names, phone numbers, emails, and business/domain names), open [`tests/real-requests.json`](tests/real-requests.json), replace the `"real-01"` `[TODO]` template inside `"requests"` with one JSON object per real request (removing `"isTodo": true`), and copy `"status": "ready"`:
+
+1. **`text`** — Paste the anonymised request message verbatim (`15`–`6000` chars).
+2. **`expected.confirmedDetails`** *(what it clearly states)* — List each concrete fact stated in `text` (either plain phrase strings like `"4-page site"`, or `{ "label": "...", "keywords": ["..."], "quote": "..." }`).
+3. **`expected.unclearGaps`** & **`expected.vagueOrHedged`** *(what is unclear)* — List ambiguous/subjective/hedged phrases (e.g. `"modern design"`, `"ASAP"`, `"maybe"`). Any phrase in `vagueOrHedged` found inside `confirmed` counts as a false confirmation.
+4. **`expected.missingGaps`** *(what is missing)* — List omitted scoping decisions (either topic strings like `"Budget"`, `"Deadline"`, `"Revisions"`, `"Definition of done"`, or `{ "topic": "Budget", "keywords": ["budget", "cost", "price"] }`).
+
+Example skeleton for one filled entry (replace strings with your real data — do **not** mix synthetic tests here):
+
+```json
+{
+  "id": "real-01",
+  "label": "Short description",
+  "source": "anonymised peer/freelancer request, with consent",
+  "projectType": "website_portfolio",
+  "text": "Anonymised request text here...",
+  "expected": {
+    "confirmedDetails": ["3 pages", "contact form"],
+    "vagueOrHedged": ["modern", "soon"],
+    "unclearGaps": ["modern", "soon"],
+    "missingGaps": [
+      { "topic": "Budget", "keywords": ["budget", "price"] },
+      { "topic": "Revisions", "keywords": ["revision", "rounds"] }
+    ]
+  }
+}
+```
+
+Then run:
+```bash
+node tests/score-real.js --mode=rules
+node tests/score-real.js --url=https://briefready-orpin-mu.vercel.app --delay=14000 --mode=both
+```
 
 ### 4. Deploy to Vercel
 
@@ -206,7 +241,7 @@ See [survey-evidence.md](survey-evidence.md) for the full anonymous 6-question R
 ## Known Limitations
 
 - **Real labelled evaluation corpus still `[TODO]`:** `tests/real-requests.json` provides the anonymised labelling schema, instructions, and `tests/score-real.js` scoring harness, but still contains only a `[TODO]` placeholder until real anonymised freelancer/client requests are added by the team. **No accuracy percentage is claimed** for either mode yet. The 10 cases in [`tests/requests.json`](tests/requests.json) are strictly **SYNTHETIC dev cases**.
-- **Round 3 live-AI smoke comparison complete on 4 SYNTHETIC dev cases (`24/24` automated unit/HTTP checks passing):** Deployed build `2183fc1` was verified live on `https://briefready-orpin-mu.vercel.app/` (`4/4` synthetic dev cases ran in `ai` mode in `7062–8543 ms`, `0` failed quotes, zero false contradictions). Differences exposed between live AI and rules mode (such as `from Rs. 45,000 to Rs. 30,000` dot-in-range splitting, `write and share the text copy`, boutique store deliverable wording, and email-notification deliverable guarding) were fixed and unit-tested locally (`24/24`), awaiting push confirmation to deploy those follow-up fixes. *(These 4 dev cases are **SYNTHETIC** only — NOT real client requests and NOT the Improvement 3 evaluation.)*
+- **Round 3 live-AI tuning vs separate held-out evaluation:** Deployed build `2183fc1` was evaluated live on 4 **SYNTHETIC** dev cases (`4/4` in `ai` mode, `7062–8543 ms`, `0` failed quotes); parity fixes (`972856a`, `434efc6`, `9ad71c9`) were tuned specifically on those 4 earlier synthetic cases. A **separate** 6-case **SYNTHETIC held-out check** ([`tests/held-out.json`](tests/held-out.json)) was then evaluated **untuned** in rules mode (`0` failed quotes, correctly skipped `ho-04`/`ho-06` negations and avoided false conflicts on `ho-06`, while revealing unseen rules limits on `"staff members"`/`"participants"` counts and passive `"will be provided by"` phrasing); live AI comparison on the 6 held-out checks awaits Gemini quota confirmation, and timeout margins were raised to `12s / 25s / 27s` (`be2fb11`). *(Neither set is real client requests or the Improvement 3 evaluation.)*
 - **Free-tier Gemini rate limits & latency:** Free-tier `RPM`/`RPD` limits can return HTTP `429` or time out under concurrent judge usage; BriefReady automatically falls back to `public/engine.js` (`Rule-based draft (AI unavailable)` with clear retry/reason notices).
 - **Rule-engine English heuristic boundaries:** `public/engine.js` targets English client phrasing; non-English requests (verified cleanly with Devanagari and emoji-only inputs) degrade safely into Missing/Unclear scoping prompts without hallucinating `Confirmed` facts, though multi-language parsing requires future rules or AI mode.
 - **Stateless per-instance IP limiter:** The `10` requests/minute rate limit in `api/analyze.js` lives in serverless process memory and resets across cold starts or multiple instances.
