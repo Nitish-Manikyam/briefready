@@ -5,11 +5,38 @@
 - **Repository URL:** https://github.com/Nitish-Manikyam/briefready
 - **Access:** **No account or login required. Paste a request or click an example.**
 
-> **Deployment status note:** Build `d924cef` is pushed and verified live on `https://briefready-orpin-mu.vercel.app/` (`/`, `/health` returning `aiConfigured: true`, `engine.js?v=11` serving generalized unit/passive/type logic, client validation on empty/14/6001 chars, `#judge-guide` mobile/desktop behavior). Three subsequent local hardening commits—single transient network-error retry within `25s` (`b62b6ef`), Step 2 tuned general rules fixes with `27/27` unit tests (`8b8b1a2`), preserving reply/contradiction state across `#ptype-select` changes plus restoring keyboard focus (`f422c39`), and updated docs—are verified locally (`27/27` passing) and held on `main` awaiting confirmation to push.
+> **Deployment status note:** The latest app build (`c54057f`, including transient network retry `b62b6ef`, generalized rules `8b8b1a2`, and reply-preservation/focus fixes `f422c39`) is live on **https://briefready-orpin-mu.vercel.app/** (`/`, `/health` returning `{"ok":true,"service":"briefready","aiConfigured":true}`, and `/engine.js?v=11` verified HTTP `200`).
 
 ---
 
-## How a Judge Can Test This in 2 Minutes
+## One-Page Summary
+
+- **What BriefReady is:** BriefReady turns an unstructured client project message (and optional follow-up reply) into a verified, editable **Draft brief** (`10` fixed fields) and **Deliverables checklist** built strictly from confirmed details—marking unresolved areas `To be confirmed`, quoting exact substrings, isolating unconfirmed guesses separately, and ranking follow-up client questions by risk. **No account or login required.**
+- **Live & Repository Links:** **Live:** https://briefready-orpin-mu.vercel.app/ | **Repo:** https://github.com/Nitish-Manikyam/briefready
+- **2-Minute Judge Test:**
+  1. Open https://briefready-orpin-mu.vercel.app/ (**No account or login required**) and click **Restaurant app** *(wait for **`AI draft`**; optionally block `/api/analyze` in DevTools Network tab to test **`Rule-based draft (AI unavailable)`**)*.
+  2. Check **Project type** (`#ptype-select`), prioritised questions (`Blocker` / `Important` / `Nice to have`), **Draft brief** (`To be confirmed` for unresolved fields), and **Deliverables checklist**; click any quote reference to pulse its highlight and edit any line inline.
+  3. Click **Try reply example** or **Try conflict example (both boxes)**, click **Re-check with reply**, resolve any **Contradictions to resolve** with **Keep original** / **Use reply**, then click **Copy brief** or **Download .md**.
+- **The Three Improvements (3 lines each, honest status):**
+  - **Improvement 1 — Client reply re-check:**
+    1. Pastes follow-up answers in **Client’s reply (optional)**, promotes clarified gaps into `Confirmed` with verbatim reply quotes, and keeps open gaps unresolved.
+    2. Wraps reply text in `<client_reply>` against prompt injection and flags dual-verified conflicts in **Contradictions to resolve** (`Keep original` / `Use reply` — never silently merged).
+    3. **Status:** Implemented and verified in AI mode, rule fallback, `27/27` tests, and live deployment `c54057f`.
+  - **Improvement 2 — Project-type-aware, prioritised questions:**
+    1. Detects `6` project types (`website_portfolio`, `ecommerce`, `mobile_app`, `management_system`, `event_portal`, `other`) with manual `#ptype-select` override preserving reply state.
+    2. Tailors missing checklists per type and sorts every question (`Blocker`, `Important`, `Nice to have`) with explicit text + WCAG AA contrast badges (`Round 1 (a)` quote pulsing spans request & reply).
+    3. **Status:** Implemented and verified in both live AI mode and rule-based fallback (`27/27` tests and live browser check on `c54057f`).
+  - **Improvement 3 — Measured accuracy on real requests:**
+    1. [`tests/score-real.js`](tests/score-real.js) and [`tests/real-requests.json`](tests/real-requests.json) define a human-labelled anonymised schema and score confirmed grounding, vague false confirmations, and gap recall in AI and rules modes.
+    2. Strict anti-fabrication guards (`isTodoEntry`) skip `[TODO]` template items so no synthetic case or placeholder can pose as real evaluation data.
+    3. **Status:** Evaluation harness complete and unit-tested; real anonymised labelled client requests remain `[TODO]` (`node tests/score-real.js` reports `0` real-request metrics until data is added).
+- **Key Limitation:** All evaluations so far ran on **SYNTHETIC** requests (`10` dev cases, `6` tuning cases in `tests/tuning-6.json`, `4` tuned regression checks in `tests/held-out.json`, and `3` live sanity checks on `c54057f`) — real anonymised client requests (`tests/real-requests.json`) are still `[TODO]`, so no real-world accuracy percentage is claimed yet, and heavy AI request bursts remain subject to Gemini free-tier limits (covered by automatic rule fallback).
+
+---
+
+## Detailed Evidence & Technical Reference
+
+### How a Judge Can Test This in 2 Minutes
 
 1. Open **https://briefready-orpin-mu.vercel.app/** (**No account or login required. Paste a request or click an example.**) and click **Restaurant app** (or follow the collapsible **Test it in 2 minutes** panel at the top of the page).
 2. Review the detected **Project type**, risk-ranked **Questions to ask the client** (`Blocker`, `Important`, `Nice to have`), **Confirmed requirements** vs **Unclear wording**, **Draft brief** (`To be confirmed` for unresolved fields), and **Deliverables checklist**; click any quote reference to pulse its highlight and edit any line inline.
@@ -25,7 +52,7 @@
   - **Rules mode (`recheckWithReply`):** Splits multi-part answers (`splitReplyClauses`, e.g., separating `"60 photos instead of 40"` from `"move launch before 25 January"`), strips prompt-injection lines (`PROMPT_INJECTION_RE`), extracts concrete facts/responsibilities with verbatim reply quotes, promotes answered `Unclear`/`Missing` topics into `Confirmed` (`source: "reply"`, tracked in `promotedFromReply`), keeps unanswered items open, and checks conservative conflicts (`detectRuleContradictions`) on numbers/counts, dates, prices/budgets, and platform swaps.
   - **AI mode (`api/analyze.js`):** Wraps reply text separately inside `<client_reply>...</client_reply>` untrusted data tags, uses `verifyItemSourceQuote` so every `source: "reply"` quote must appear verbatim (whitespace-normalized) inside `reply` (never hallucinated or misattributed from original text), and requires contradictions to carry verified verbatim quotes on **both** sides (`originalQuote` in `original`, `replyQuote` in `reply`) while excluding conflicting items from `confirmed` until resolved.
   - **Non-silent resolution UI (`Contradictions to resolve` + `resolveContradiction`):** Conflicts render side-by-side with **Keep original** and **Use reply** buttons; picking one updates `confirmed`, preserves quotes needed by other resolved conflicts, drops the resolved question, and updates `Draft brief`, `Deliverables checklist`, and highlighted quotes in **Original request** and **Client’s reply**.
-- **Live & local verification:** Proven across `27/27` automated checks in `tests/unit.js`, full interactive `webview_browser` desktop/mobile E2E checks (`http://127.0.0.1:3199/` with zero Gemini quota), and live-AI checks on `https://briefready-orpin-mu.vercel.app/` (`2183fc1` on 4 synthetic checks; `1ba98a0` on 6 additional synthetic checks), with reply-preservation across project-type switches and focus restoration (`f422c39`) verified locally (`27/27`) awaiting final push.
+- **Live & local verification:** Proven across `27/27` automated checks in `tests/unit.js`, full interactive `webview_browser` desktop/mobile E2E checks (`http://127.0.0.1:3199/` with zero Gemini quota), live-AI tuning checks (`2183fc1` on 4 synthetic checks; `1ba98a0` on 6 additional synthetic checks), and live deployment checks on `c54057f` (conflict example verified in `AI draft` mode, reply + `#ptype-select` switch verified live in `AI draft` mode with `0` extra `/api/analyze` calls, and automatic fallback verified on transient connection reset).
 
 ### Improvement 2: Project-type-aware, prioritised questions (`Blocker` / `Important` / `Nice to have`)
 **Status: Implemented and verified in both live AI mode (`2183fc1` on Vercel) and rule-based fallback (`public/engine.js`), plus UI override.**
@@ -115,7 +142,7 @@ No labelled real requests found yet (1 [TODO] placeholder(s) in real-requests.js
 ```
 
 ### 3. Deployed & Local Browser E2E + Accessibility Verification
-- **Deployed site (`https://briefready-orpin-mu.vercel.app/`, `d924cef`, `0` Gemini calls):** Verified `/` (`200`), `/health` (`{"ok":true,"service":"briefready","aiConfigured":true}`), `/engine.js?v=11` (`normalizeReplyScopeView` and `minScoreFor` present), client validation with `0` `/api/analyze` network requests (empty input `"Paste the client’s request first."`, 14 chars `"Please enter at least 15 characters (currently 14)."`, 6001 chars `"Request is too long (6001 / 6000 characters)..."`), and `#judge-guide` default state (expanded at `1280x800`, collapsed `open=null` at `375x812`). Because `webview_browser` does not support `page.route()` interception and unapproved live Gemini calls were prohibited, valid 15–6000 char Draft/Reply flows were tested in the same `webview_browser` against local `http://127.0.0.1:3199/` (`aiConfigured: false`, `750ms` simulated latency, `0` Gemini calls, running current `f422c39`).
+- **Deployed site (`https://briefready-orpin-mu.vercel.app/`, `c54057f`):** Verified `/` (`200`), `/health` (`{"ok":true,"service":"briefready","aiConfigured":true}`), `/engine.js?v=11` (`stripNegatedClauses` and `extractAssetDeliveryClause` present), client validation with `0` `/api/analyze` network requests (empty `"Paste the client’s request first."`, 14 chars `"Please enter at least 15 characters (currently 14)."`, 6001 chars `"Request is too long (6001 / 6000 characters)..."`), `#judge-guide` default state (expanded at `1280x800`, collapsed `open=null` at `375x812`), plus the 3 approved live sanity checks reported in Section 9 below. Because `webview_browser` does not support `page.route()` or `page.evaluate()`, the 18-flow Draft/Reply/Keyboard/Mobile regression suite ran in the same `webview_browser` against local `http://127.0.0.1:3199/` (`aiConfigured: false`, `750ms` simulated latency, `0` Gemini calls) on the same build (`f422c39`).
 - **Full interactive WebView E2E (`http://127.0.0.1:3199/`):**
   - *Boundary & bad input:* Empty / 14 / 15 (`"15 / 6000"`, `1 confirmed · 0 unclear · 12 missing`) / 6000 (`"6000 / 6000"`) / 6001 / emoji-only (`29` UTF-16 chars -> all 10 Draft brief fields `To be confirmed`) / `<script>alert('xss')</script>...<b>gallery</b>...` (`0` alerts fired; tags stripped in brief and escaped as text).
   - *Concurrency & navigation guards:* Rapid `dblclick` disabled buttons cleanly (`"Analyzing request…"`), issued `1` `POST /api/analyze`, and produced `0` duplicate sections; navigating to `/health` mid-request and calling `goBack()` restored `Draft the brief` (`disabled: false`); editing a line triggered confirm dialogs on **Clear**, **Restaurant app**, `#ptype-select`, and `beforeunload` on `page.reload()` (dismissal preserved edits, acceptance cleanly updated/cleared; switching `#ptype-select` preserved reply/contradiction state and kept focus on `#ptype-select`).
@@ -175,19 +202,28 @@ Re-tested cleanly on Windows (`Node v24.23.0`) in a fresh temporary clone follow
 Executed during Round 2 against deployed build `dc7bfbf` (with 12s timeout before Round 2's 18s upgrade). **All 10 requests in `tests/requests.json` are SYNTHETIC dev cases, not real client requests:**
 - `7 / 10` ran in AI mode (`3210`–`5208 ms`, avg `4157 ms`); `3 / 10` (`req-05`, `req-06`, `req-09`) hit the earlier `12s` timeout and fell back gracefully to `public/engine.js`; **`0` failed quotes** across all 10 cases. *(No accuracy `%` is claimed from synthetic cases without ground-truth labels.)*
 
+### 9. Final Live Sanity Check on Deployed Build `c54057f` (3 Approved Calls, `>=14s` Apart — SYNTHETIC)
+Executed directly in the live browser against `https://briefready-orpin-mu.vercel.app/` (`c54057f`) using **3** approved `POST /api/analyze` clicks (**all 3 cases are SYNTHETIC checks, not real client requests**):
+
+| Check (`SYNTHETIC` live check) | Mode / Badge | Project Type & Switch Behavior | Conflicts & Promotions | Honest Observed Output |
+| --- | --- | --- | --- | --- |
+| **1. Conflict example** (`#reply-conflict`: portfolio + `60 photos` / `25 Jan` / `Rs. 25,000` / `Vercel`) | `AI draft` (`HTTP 200`) | `website_portfolio` (`Detected automatically`) | `2` conflicts (`Photo Count`, `Launch Deadline`) -> `Use reply` resolved cleanly (`6` -> `8` confirmed, `4` from reply) | Draft brief updated cleanly to `About page; Exactly 60 photos`, `Deadline 25 January`, `Fixed budget Rs. 25,000`, `hosted on our Vercel account`; `0` console errors |
+| **2. Re-check + type switch** (`mobile_app` + `"no fixed budget/deadline"` vs `"iOS only"`, `"Rs. 1,20,000"`, `"22 April"`, `"3 rounds"`) | `AI draft` (`HTTP 200`) | Detected `mobile_app` -> switched `#ptype-select` to `ecommerce` (`Changed from Mobile app`, `0` new API calls) | `3` conflicts (`Platform`, `Budget`, `Deadline`) + `2` promoted (`iOS only`, `3 rounds of revisions`) -> stayed intact after switch | Switching to `E-commerce` preserved `"From reply"` promotions & Draft brief values and expanded missing decisions from `5` to `14`; `0` console errors |
+| **3. Non-conflicting reply** (`restaurant` + `"Android and web only, budget is Rs. 80,000 fixed, 20 February, store owner will upload all menu photos"`) | `Rule-based draft (AI unavailable)` *(browser `net::ERR_CONNECTION_RESET` triggered fallback)* | `ecommerce` (`Detected automatically`) | `0` contradictions; `4` `From reply` promotions (`Android and web only`, `Rs. 80,000 fixed`, `20 February`, `menu photos` upload); `2` unclear (`modern`, `some AI features`) | Automatic fallback worked seamlessly with `0` console errors, `2` confirmed deliverables, and all `5` confirmed + `2` unclear quotes verbatim in input |
+
 ---
 
 ## Completed Features Summary
 
-- **Completed Features List (deployed on `d924cef` except 3 noted local updates awaiting push):**
-  - Project-type detection (`6` types) & manual override (`#ptype-select`) with type-specific scoping checklists in AI and fallback modes *(local commit `f422c39` fixes preserving `hasReply` + contradictions across `#ptype-select` switches in rules mode and keeps focus on `#ptype-select`)*.
+- **Completed Features List (all verified live on `c54057f`):**
+  - Project-type detection (`6` types) & manual override (`#ptype-select`) with type-specific scoping checklists in AI and fallback modes, preserving `hasReply` + contradictions and focus across type changes.
   - Priority-ranked questions (`Blocker`, `Important`, `Nice to have`) rendered with explicit text + WCAG AA contrast badges and sorted strictly by risk in UI and Markdown export.
   - Client reply re-check (`Client’s reply (optional)`) promoting clarified answers with verbatim reply quotes, keeping open ambiguities, wrapping reply text in `<client_reply>` against prompt injections, and pulsing promoted reply quotes.
-  - Conservative dual-verified contradiction resolution (`Contradictions to resolve`) with `Keep original` and `Use reply` buttons—never silently merging conflicting numbers, dates, prices, or platforms *(local commit `f422c39` advances focus cleanly on resolution)*.
+  - Conservative dual-verified contradiction resolution (`Contradictions to resolve`) with `Keep original` and `Use reply` buttons—never silently merging conflicting numbers, dates, prices, or platforms, and advancing keyboard focus on resolution.
   - Confirmed-only `Draft brief` (`10` fixed editable fields) & Confirmed-only `Deliverables checklist` marking all unresolved areas strictly as `To be confirmed`, with unconfirmed AI/rule ideas isolated in **Suggested, not confirmed by the client** (never exported in Markdown).
   - Responsibilities & ownership extraction (`Content provided by`, `Responsibilities`) backed by verified quotes (including active & passive asset phrasing).
   - Code-enforced verbatim quote verifier rejecting hallucinated quotes or $>50\%$ unverified outputs (`no_quoted_items` protection preserved).
-  - Automatic rule-based fallback (`public/engine.js`) with explicit reason banners (`not_configured`, `rate_limited` + wait time, `timeout`, `upstream_error`, `verification_failed`) *(local commit `b62b6ef` adds one transient network-error retry within `25s` before falling back)*.
+  - Automatic rule-based fallback (`public/engine.js`) with single transient network-error retry (`b62b6ef`) and explicit reason banners (`not_configured`, `rate_limited` + wait time, `timeout`, `upstream_error`, `verification_failed`).
   - One-click examples & no-login judge onboarding: `No account or login required`, collapsible **Test it in 2 minutes** (auto-collapsed at `<=900px`), **Restaurant app**, **Portfolio site**, **Try reply example**, **Try conflict example (both boxes)**, **Copy brief**, **Download .md**.
   - Security & reliability safeguards: `15`–`6000` char validation, HTTP `413` JSON payload limit, per-IP rate limiting (`10`/min when AI configured), gated `/health?probe=ai&key=...` using `crypto.timingSafeEqual`, edit-loss warnings (`beforeunload` + confirm dialogs), `pageshow` bfcache loading reset, `<noscript>` guidance, zero server storage/logging.
 
@@ -246,7 +282,7 @@ Source: [`survey-evidence.md`](survey-evidence.md) *(Round 2 anonymous 5-respond
 | **Nitish A R (Leader)** | Product lead and evaluation | Set the project direction and scope; wrote and reviewed the prompts that directed the build; reviewed each report from the AI assistant; set up the GitHub repository and the Vercel deployment and its environment variables; prepared the final submission. | `[TODO: fill in Nitish's Round 3 actions honestly — e.g. seat confirmation, Round 3 prompts/reviews, deploy, submission]` |
 | **Prajwal Varma** | Backend and verification | Tested the backend behaviour on the live site: ran a set of test requests including a prompt-injection attempt, checked that quotes shown matched the original text, and logged any failures; reviewed the technical description in the README. | `[TODO: fill in Prajwal Varma's Round 3 testing/verification work honestly]` |
 | **Kada Rohtih** | Frontend and experience | Tested the interface: mobile layout, keyboard use, light and dark themes, editing, Copy brief and Download .md; reported usability problems and reviewed the layout. | `[TODO: fill in Kada Rohtih's Round 3 usability/user-observation work honestly]` |
-| **Prajwal K D** | AI integration and evaluation | Collected survey responses and compiled the user-testing evidence; checked the live deployment from a separate device and browser. | `[TODO: fill in Prajwal K D's Round 3 real-request collection / device verification work honestly]` |
+| **Prajwal K D** | AI integration and deployment | Collected survey responses and compiled the user-testing evidence; checked the live deployment from a separate device and browser. | `[TODO: fill in Prajwal K D's Round 3 real-request collection / device verification work honestly]` |
 
 ---
 
@@ -262,7 +298,7 @@ Source: [`survey-evidence.md`](survey-evidence.md) *(Round 2 anonymous 5-respond
 
 ## Product Roadmap and Future Development Plan
 
-1. **Immediate post-collection tuning pass:** Populate [`tests/real-requests.json`](tests/real-requests.json) with 10–15 real anonymised freelancer requests, measure baseline `rules` + `ai` grounding/false-confirm/gap scores with `npm run score:real`, and iterate on prompt/rules thresholds (reporting before-and-after metrics).
+1. **Single final real-request tuning pass:** Populate [`tests/real-requests.json`](tests/real-requests.json) with real anonymised freelancer requests and run **one** tuning pass with before-and-after numbers from `tests/score-real.js` in both `rules` and `ai` modes (with no new features added).
 2. **Shareable client-reply links (stateless or optional ephemeral link):** Generate a lightweight link containing pre-filled questions so clients can submit answers directly back into the **Client’s reply** re-check flow.
 3. **Version-to-version scope diff tracking:** Track changes between initial `Draft brief` and post-reply revisions cleanly in Markdown exports so agencies and clients see exactly what changed.
 4. **Multi-language fallback & thread parser:** Expand local fallback dictionaries and email/chat thread normalization beyond English single-thread inputs.
