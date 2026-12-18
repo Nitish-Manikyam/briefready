@@ -1262,7 +1262,7 @@
     const low = String(w || "").toLowerCase();
     if (low === "image" || low === "images") return "photo";
     if (low.length > 4 && low.endsWith("ies")) return low.slice(0, -3) + "y";
-    if (low.length > 3 && low.endsWith("ses") && /(?:s|x|z|ch|sh)es$/.test(low)) return low.slice(0, -2);
+    if (low.length > 3 && /(?:ss|x|z|ch|sh)es$/.test(low)) return low.slice(0, -2);
     if (low.length > 2 && low.endsWith("s") && !low.endsWith("ss") && low !== "sms" && low !== "ios") return low.slice(0, -1);
     return low;
   }
