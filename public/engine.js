@@ -134,8 +134,8 @@
       .trim();
   }
 
-  const ASSET_TIMING_RE = /\b(?:send|sent|provide|supply|upload|share|deliver|give)\b[^.?!]{0,40}\b(?:photos?|images?|pictures?|content|copy|text|logo|assets?|files?|media|materials?)\b|\b(?:photos?|images?|pictures?|content|copy|text|logo|assets?|files?|media|materials?)\b[^.?!]{0,30}\b(?:will\s+be\s+sent|next\s+week|next\s+month|by\s+\w+|soon|later)\b/i;
-  const ASSET_DELIVERY_RE = /\b((?:the\s+)?(?:client|we|i|you|team|owner|they)\s+(?:will\s+|can\s+|shall\s+)?(?:send|provide|supply|upload|share|deliver|give)\s+(?:the\s+|all\s+)?(?:photos?|images?|pictures?|content|copy|text|logo|assets?|files?|media|materials?))\b/i;
+  const ASSET_TIMING_RE = /\b(?:send|sent|provide|supply|upload|share|deliver|give|write|written|prepare|draft|shoot)(?:\s+and\s+(?:send|provide|share|upload|deliver))?\b[^.?!]{0,40}\b(?:text\s+copy|product\s+photos?|menu\s+photos?|photos?|images?|pictures?|content|copy|text|logo|assets?|files?|media|materials?)\b|\b(?:text\s+copy|product\s+photos?|menu\s+photos?|photos?|images?|pictures?|content|copy|text|logo|assets?|files?|media|materials?)\b[^.?!]{0,30}\b(?:will\s+be\s+sent|next\s+week|next\s+month|by\s+\w+|soon|later)\b/i;
+  const ASSET_DELIVERY_RE = /\b((?:the\s+)?(?:client|we|i|you|team|owner|they)\s+(?:will\s+|can\s+|shall\s+)?(?:send|provide|supply|upload|share|deliver|give|write|prepare|draft|shoot)(?:\s+and\s+(?:send|provide|share|upload|deliver))?\s+(?:the\s+|all\s+)?(?:text\s+copy|product\s+photos?|menu\s+photos?|photos?|images?|pictures?|content|copy|text|logo|assets?|files?|media|materials?))\b/i;
 
   function isFirstPersonRequester(text) {
     const clean = stripHtmlTags(text);
@@ -297,13 +297,13 @@
     [/\b(android|ios|iphone|ipad|mobile\s+app)\b/i, "Mobile app build for stated platform(s)"],
     [/\b(\d+[- ]pages?|about\s+page|services?\s+pages?|pricing\s+page|contact\s+page|home\s+page|faq\s+page)\b/i, "Stated pages / page structure"],
     [/\b(book|booking|appointment|slots?|schedul)\b/i, "Online booking workflow"],
-    [/\b(whatsapp|sms|notifications?|reminders?)\b/i, "Automated reminder / notification integration"],
+    [/\b(whatsapp|sms|push\s+notifications?|automated\s+reminders?|booking\s+(?:reminders?|alerts?)|sms\s+alerts?|email\s+reminders?)\b/i, "Automated reminder / notification integration"],
     [/\b(order(?:\s+food)?|cart|checkout|e-?commerce)\b/i, "Online ordering / checkout flow"],
     [/\b(pay|payment|upi|razorpay|stripe|paypal)\b/i, "Online payment integration (as specified)"],
     [/\b(gallery|at\s+least\s+\d+\s+photos?|\d+\s+photos?)\b/i, "Image gallery (matching stated scope)"],
     [/\b(contact\s+form|emails?\s+me|email\s+delivery)\b/i, "Contact form with email delivery"],
     [/\b(login|log[- ]?in|sign[- ]?in|sign[- ]?up|account|accounts|register|admin)\b/i, "User login / admin access", hasUserAuthTerms],
-    [/\b(?:hosted|hosting|deploy(?:ed|ment)?)\s+on\b[^.;!]*\b(?:vercel|netlify|aws|cloud|server|domain)\b/i, "Deployment to stated hosting"],
+    [/\b(?:hosted\s+on|hosting\s*:|deploy(?:ed|ment)?\s+(?:to|on))[^.;!]*\b(?:vercel|netlify|aws|cloud|server|domain|account)\b|\b(?:vercel|netlify|aws)\s+account\b/i, "Deployment to stated hosting"],
     [/\b(dashboard|report|analytics|export|csv|excel)\b/i, "Dashboard views and data export"]
   ];
 
@@ -404,7 +404,7 @@
       key: "projectType",
       label: "Project type or deliverable",
       splitClauses: true,
-      re: /\b(website|web\s?app|mobile\s?app|android\s?app|ios\s?app|app|portfolio|landing\s?page|e-?commerce|online\s?store|shop|portal|dashboard|platform|crm|cms|blog|saas|microsite|redesign|prototype|mvp|(?:static\s+(?:html\s+)?|(?:web|\d+[- ]page)\s+)site)\b/i,
+      re: /\b(website|web\s?app|mobile\s?app|android\s?app|ios\s?app|app|portfolio|landing\s?page|e-?commerce|(?:online|boutique|retail)\s+store|boutique|shop|portal|dashboard|platform|crm|cms|blog|saas|microsite|redesign|prototype|mvp|(?:static\s+(?:html\s+)?|(?:web|\d+[- ]page)\s+)site)\b/i,
       guard: haystack => !PROJECT_FEATURE_ONLY.test(haystack) || PROJECT_TYPE_EXPLICIT.test(haystack)
     },
     {
@@ -423,13 +423,13 @@
       key: "contentProvidedBy",
       label: "Content provided by",
       splitClauses: true,
-      re: /(?:(?:client|we|i|you|team|agency|owner|they|designer|developer)\s+(?:will\s+|must\s+|is\s+responsible\s+for\s+|are\s+responsible\s+for\s+)?(?:provide|provides|provided|providing|send|supply|supplies|supplying|write|writes|shoot|create|deliver|have|owns?|upload|handle|handles)\b.*?\b(?:logo|content|copy|text|photos?|images?|videos?|branding|assets?|media)\b|\b(?:logo|content|copy|text|photos?|images?|videos?|branding|assets?|media)\b.*?\b(?:provided\s+by|supplied\s+by|uploaded\s+by|written\s+by|handled\s+by|ready\s+in|ready\b|already\s+have|from\s+(?:client|us|me|you))|\bclient\s*\([^)]*(?:logo|content|copy|text|photos?|images?|videos?|branding|assets?|media)|\bgoogle\s+drive\b)/i
+      re: /(?:(?:client|we|i|you|team|agency|owner|they|designer|developer)\s+(?:will\s+|must\s+|is\s+responsible\s+for\s+|are\s+responsible\s+for\s+)?(?:provide|provides|provided|providing|send|supply|supplies|supplying|write|writes|shoot|create|deliver|have|owns?|upload|uploads|handle|handles)(?:\s+and\s+(?:send|share|upload|provide|deliver))?\b.*?\b(?:logo|content|copy|text|photos?|images?|videos?|branding|assets?|media)\b|\b(?:logo|content|copy|text|photos?|images?|videos?|branding|assets?|media)\b.*?\b(?:provided\s+by|supplied\s+by|uploaded\s+by|written\s+by|handled\s+by|ready\s+in|ready\b|already\s+have|from\s+(?:client|us|me|you))|\bclient\s*\([^)]*(?:logo|content|copy|text|photos?|images?|videos?|branding|assets?|media)|\bgoogle\s+drive\b)/i
     },
     {
       key: "responsibilities",
       label: "Responsibilities",
       splitClauses: true,
-      re: /\b((?:the\s+)?(?:client|we|i|you|team|agency|owner|they|vendor|developer|designer|dr\.?\s+\w+|manager)\s+(?:will\s+|must\s+|is\s+|are\s+)?(?:responsible\s+for|provide|provides|send|supply|supplies|handles?|owns?|gives?\s+(?:final\s+)?approval|approves?|manages?|writes?|hosts?|maintains?|sets?\s+up)|(?:provided|supplied|handled|managed|hosted|approved|owned|written|uploaded)\s+by\b|\bclient\s*\([^)]*(?:logo|content|copy|text|photos?|images?|videos?|branding|assets?|media)|final\s+approval)\b/i
+      re: /\b((?:the\s+)?(?:(?:store|restaurant|business|client)\s+)?(?:client|we|i|you|team|agency|owner|they|vendor|developer|designer|dr\.?\s+\w+|manager)\s+(?:will\s+|must\s+|is\s+|are\s+)?(?:responsible\s+for|(?:provide|provides|send|supply|supplies|upload|uploads|write|writes|handles?|owns?|gives?\s+(?:final\s+)?approval|approves?|manages?|hosts?|maintains?|sets?\s+up)(?:\s+and\s+(?:send|share|upload|provide|deliver))?)|(?:provided|supplied|handled|managed|hosted|approved|owned|written|uploaded)\s+by\b|\bclient\s*\([^)]*(?:logo|content|copy|text|photos?|images?|videos?|branding|assets?|media)|final\s+approval)\b/i
     },
     {
       key: "deadline",
@@ -542,10 +542,21 @@
       const before = s;
       s = s
         .replace(/^(?:actually,?\s+|also,?\s+|now,?\s+)/i, "")
+        .replace(/\b(?:change|update|set)\s+(?:the\s+)?budget\s+from\s+[^;\n!?]{1,45}?\s+to\s+/i, "Budget ")
         .replace(/^(?:change|update|set)\s+(?:the\s+)?budget\s+to\s+/i, "Budget ")
         .replace(/^Fixed\s+budget\s+is\s+/i, "Fixed budget ")
         .trim();
       if (s !== before) s = capitalizeFirst(s.replace(/\.+$/, ""));
+      return s;
+    }
+
+    if (fieldKey === "revisions") {
+      const before = s;
+      s = s
+        .replace(/^(?:also,?\s+)?(?:include|allow)\s+/i, "")
+        .replace(/\.+$/, "")
+        .trim();
+      if (s !== before) return capitalizeFirst(s);
       return s;
     }
 
@@ -558,12 +569,12 @@
     }
 
     if (fieldKey === "contentProvidedBy") {
-      const firstPerson = s.match(/^(?:i|we)\s+(?:will\s+|can\s+|shall\s+)?(?:send|provide|supply|upload|share|deliver|give)\s+(?:the\s+|all\s+)?(.+)$/i);
+      const firstPerson = s.match(/^(?:i|we)\s+(?:will\s+|can\s+|shall\s+)?(?:send|provide|supply|upload|share|deliver|give|write|prepare|draft|shoot)(?:\s+and\s+(?:send|provide|share|upload|deliver))?\s+(?:the\s+|all\s+)?(.+)$/i);
       if (firstPerson) {
         const asset = firstPerson[1].replace(/\s+(?:later|soon|next\s+\w+|by\s+\w+)$/i, "").replace(/\.+$/, "").trim();
         return `Client (${asset})`;
       }
-      const clientWill = s.match(/^Client\s+(?:will\s+)?(?:send|provide)\s+(?:the\s+|all\s+)?(.+)$/i);
+      const clientWill = s.match(/^Client\s+(?:will\s+)?(?:send|provide|write\s+and\s+share|upload|share)\s+(?:the\s+|all\s+)?(.+)$/i);
       if (clientWill) {
         const asset = clientWill[1].replace(/\.+$/, "").trim();
         return `Client (${asset})`;
@@ -572,7 +583,7 @@
     }
 
     if (fieldKey === "responsibilities") {
-      const firstPerson = s.match(/^(?:i|we)\s+(?:will\s+|can\s+|shall\s+)?(?:send|provide|supply|upload|share|deliver|give)\s+(?:the\s+|all\s+)?(.+)$/i);
+      const firstPerson = s.match(/^(?:i|we)\s+(?:will\s+|can\s+|shall\s+)?(?:send|provide|supply|upload|share|deliver|give|write|prepare|draft|shoot)(?:\s+and\s+(?:send|provide|share|upload|deliver))?\s+(?:the\s+|all\s+)?(.+)$/i);
       if (firstPerson) {
         return `Client will provide the ${firstPerson[1].replace(/\.+$/, "").trim()}`;
       }
@@ -777,7 +788,7 @@
         let priority = UNCLEAR_PRIORITY[why] || "Important";
         let askFn = askRaw;
         if (whyRaw === "Timing is not a date" && ASSET_TIMING_RE.test(sentence)) {
-          const assetM = sentence.match(/\b(?:the\s+)?(photos?|images?|pictures?|content|copy|text|logo|assets?|files?|media|materials?)\b/i);
+          const assetM = sentence.match(/\b(?:the\s+)?(text\s+copy|product\s+photos?|menu\s+photos?|photos?|images?|pictures?|content|copy|text|logo|assets?|files?|media|materials?)\b/i);
           const what = assetM ? assetM[1].toLowerCase() : "materials";
           why = "Timing for asset delivery is not a date";
           priority = UNCLEAR_PRIORITY[why] || "Important";
@@ -852,7 +863,7 @@
 
   function formatAssetConfirmedText(clause) {
     const clean = stripHtmlTags(clause).trim();
-    const firstPerson = clean.match(/^(?:i|we)\s+(?:will\s+|can\s+|shall\s+)?(?:send|provide|supply|upload|share|deliver|give)\s+(?:the\s+|all\s+)?(.+)$/i);
+    const firstPerson = clean.match(/^(?:i|we)\s+(?:will\s+|can\s+|shall\s+)?(?:send|provide|supply|upload|share|deliver|give|write|prepare|draft|shoot)(?:\s+and\s+(?:send|provide|share|upload|deliver))?\s+(?:the\s+|all\s+)?(.+)$/i);
     if (firstPerson) {
       return `Client will provide the ${firstPerson[1].replace(/\.+$/, "").trim()}`;
     }
@@ -1130,7 +1141,7 @@
     const clean = String(sentence || "").trim();
     if (!clean) return [];
     const parts = clean
-      .split(/\s*,\s+(?:and\s+)?|\s*;\s+|\s+and\s+(?=(?:also\s+|actually\b|now\b|move\b|push\b|change\b|update\b|set\b|make\b|reduce\b|increase\b|shift\b|launch\b|deadline\b|budget\b|host(?:ed|ing)?\b|include\b|revisions?\b|client\b|we\b|i\b|android\b|ios\b|payments?\b|delivery\b))/i)
+      .split(/\s*,\s+(?:and\s+)?|\s*;\s+|\s+and\s+(?=(?:also\s+|actually\b|now\b|move\b|push\b|change\b|update\b|set\b|make\b|reduce\b|increase\b|shift\b|launch\b|deadline\b|budget\b|host(?:ed|ing)?\b|include\b|revisions?\b|\d+\s+rounds?\b|whatsapp\b|sms\b|alerts?\b|reminders?\b|notifications?\b|booking\b|gallery\b|contact\s+form\b|client\b|we\b|i\b|android\b|ios\b|payments?\b|delivery\b|(?:the\s+)?store\s+owner\b))/i)
       .map(p => p.trim())
       .filter(p => p.length > 3);
     return parts.length > 0 ? parts : [clean];
@@ -1138,8 +1149,8 @@
 
   function extractReplyTargetView(str) {
     return String(str || "")
-      .replace(/\b(?:instead\s+of|rather\s+than)\s+[^.;!]+/gi, " ")
-      .replace(/\bfrom\s+([^.;!?]{1,40}?)\s+to\b/gi, " to ")
+      .replace(/\b(?:instead\s+of|rather\s+than)\s+[^;\n!?]+/gi, " ")
+      .replace(/\bfrom\s+([^;\n!?]{1,45}?)\s+to\b/gi, " to ")
       .replace(/\b(?:change|update|move|push|shift|bump|replace)\s+(?:the\s+)?(?:\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\s+\d{1,2}|(?:₹|\$|€|£|\brs\.?\s*)?\d[\d,]*k?\b|\d+\s*(?:pages?|photos?|images?))\s+(?:to|with|for)\b/gi, " to ")
       .replace(/\s+/g, " ")
       .trim();
