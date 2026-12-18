@@ -1389,11 +1389,14 @@
         const assetM = ASSET_DELIVERY_RE.exec(s);
         if (assetM && assetM[1] && isVerbatimIn(assetM[1], reply)) {
           const clause = assetM[1].trim();
-          replyConfirmedRaw.push({
-            text: formatAssetConfirmedText(clause),
-            quote: clause,
-            source: "reply"
-          });
+          const alreadyCovered = replyConfirmedRaw.some(rc => rc.quote.includes(clause));
+          if (!alreadyCovered) {
+            replyConfirmedRaw.push({
+              text: formatAssetConfirmedText(clause),
+              quote: clause,
+              source: "reply"
+            });
+          }
         }
       }
     });
