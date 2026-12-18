@@ -38,6 +38,7 @@ const {
   checkRateLimit,
   findVerifiedQuote,
   extractGeminiJson,
+  isTransientNetworkError,
   ipWindows,
   resetModelCache
 } = analyzeHandler._internal;
@@ -1637,6 +1638,105 @@ async function main() {
         "other",
         "Tied weak domain signals must default to 'other'"
       );
+    });
+
+    await test("POST /api/analyze retries once within 25s budget on transient network errors before falling back", async () => {
+      ipWindows.clear();
+      resetModelCache();
+      const prevKey = process.env.GEMINI_API_KEY;
+      const prevFetch = global.fetch;
+      process.env.GEMINI_API_KEY = "test-mock-key-not-real";
+
+      const sampleInput = "Need a 3-page static HTML site with a contact form and budget Rs. 20,000 fixed.";
+
+      // Unit check for isTransientNetworkError
+      assert.strictEqual(isTransientNetworkError(new TypeError("fetch failed")), true);
+      const resetErr = new Error("read ECONNRESET");
+      resetErr.code = "ECONNRESET";
+      assert.strictEqual(isTransientNetworkError(resetErr), true);
+      const httpErr = new Error("GEMINI_HTTP_500");
+      httpErr.status = 500;
+      assert.strictEqual(isTransientNetworkError(httpErr), false);
+      const abortErr = new Error("Aborted");
+      abortErr.name = "AbortError";
+      assert.strictEqual(isTransientNetworkError(abortErr), false);
+
+      // 1. Primary model fails once with TypeError("fetch failed"), retry on same model succeeds
+      let attempted = [];
+      let callNum = 0;
+      global.fetch = async (url) => {
+        const m = String(url).match(/models\/([^:?/]+)/);
+        const model = m ? decodeURIComponent(m[1]) : String(url);
+        attempted.push(model);
+        callNum++;
+        if (callNum === 1) {
+          const e = new TypeError("fetch failed");
+          e.cause = { code: "ECONNRESET" };
+          throw e;
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            candidates: [{
+              content: {
+                parts: [{
+                  text: JSON.stringify({
+                    projectType: "website_portfolio",
+                    confirmed: [
+                      { text: "3-page static HTML site", quote: "3-page static HTML site", source: "original" },
+                      { text: "Budget Rs. 20,000 fixed", quote: "budget Rs. 20,000 fixed", source: "original" }
+                    ],
+                    unclear: [],
+                    missing: [{ topic: "Deadline", question: "What is the launch date?", priority: "Blocker" }],
+                    deliverables: ["3-page static HTML site"],
+                    prioritizedQuestions: [{ question: "What is the launch date?", priority: "Blocker" }],
+                    questions: ["What is the launch date?"]
+                  })
+                }]
+              }
+            }]
+          })
+        };
+      };
+
+      try {
+        const okRetryRes = await request(
+          server,
+          "POST",
+          "/api/analyze",
+          { text: sampleInput },
+          { "x-forwarded-for": "203.0.113.55" }
+        );
+        assert.strictEqual(okRetryRes.status, 200);
+        assert.strictEqual(okRetryRes.json.mode, "ai");
+        assert.deepStrictEqual(attempted, ["gemini-2.5-flash", "gemini-2.5-flash"]);
+
+        // 2. Persistent connection reset retries primary once, exhausts fallback queue, and returns clean upstream fallback
+        attempted = [];
+        global.fetch = async (url) => {
+          const m = String(url).match(/models\/([^:?/]+)/);
+          attempted.push(m ? decodeURIComponent(m[1]) : String(url));
+          const err = new Error("read ECONNRESET");
+          err.code = "ECONNRESET";
+          throw err;
+        };
+        const failRes = await request(
+          server,
+          "POST",
+          "/api/analyze",
+          { text: sampleInput },
+          { "x-forwarded-for": "203.0.113.55" }
+        );
+        assert.strictEqual(failRes.status, 200);
+        assert.deepStrictEqual(failRes.json, { error: "ai_unavailable", reason: "upstream_error" });
+        assert.strictEqual(attempted[0], "gemini-2.5-flash");
+        assert.strictEqual(attempted[1], "gemini-2.5-flash", "Should retry primary model once before switching models");
+      } finally {
+        global.fetch = prevFetch;
+        if (prevKey === undefined) delete process.env.GEMINI_API_KEY;
+        else process.env.GEMINI_API_KEY = prevKey;
+      }
     });
   } finally {
     await new Promise(resolve => server.close(resolve));

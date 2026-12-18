@@ -719,6 +719,27 @@ function createAttemptSignal(totalSignal, remainingMs, attemptTimeoutMs) {
   return AbortSignal.any([totalSignal, AbortSignal.timeout(sliceMs)]);
 }
 
+function isTransientNetworkError(err) {
+  if (!err || typeof err !== "object") return false;
+  if (err.status) return false;
+  if (err.name === "AbortError" || err.name === "TimeoutError") return false;
+  const cause = err.cause && typeof err.cause === "object" ? err.cause : null;
+  const combined = [
+    err.name,
+    err.message,
+    err.code,
+    cause && cause.name,
+    cause && cause.message,
+    cause && cause.code
+  ].filter(Boolean).join(" ");
+  if (!combined) return false;
+  if (/aborted|timeout/i.test(combined) && !/connecttimeout|etimedout|socket|network/i.test(combined)) return false;
+  return (
+    err.name === "TypeError" ||
+    /fetch failed|econnreset|connection reset|epipe|etimedout|enotfound|eai_again|socket hang up|network|und_err/i.test(combined)
+  );
+}
+
 function sendJson(res, status, data, extraHeaders = {}) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -801,6 +822,7 @@ async function handler(req, res) {
     let sawUpstream = false;
     const tried = new Set();
     let discoveredTried = false;
+    let transientRetried = false;
 
     const queue = [...initialQueue];
     while (queue.length > 0 && !controller.signal.aborted && remainingMs() >= minAttemptBudgetMs) {
@@ -820,6 +842,29 @@ async function handler(req, res) {
         });
         break;
       } catch (err) {
+        if (!transientRetried && isTransientNetworkError(err) && !controller.signal.aborted && remainingMs() >= minAttemptBudgetMs) {
+          transientRetried = true;
+          try {
+            if (remainingMs() > minAttemptBudgetMs + 150) {
+              await new Promise(resolve => setTimeout(resolve, 120));
+            }
+            if (!controller.signal.aborted && remainingMs() >= minAttemptBudgetMs) {
+              parsed = await callGeminiModel({
+                apiKey,
+                model,
+                text: validation.text,
+                reply: validation.reply,
+                signal: createAttemptSignal(controller.signal, remainingMs(), attemptTimeoutMs),
+                useSchema: true,
+                useThinkingConfig: true
+              });
+              break;
+            }
+          } catch (retryErr) {
+            err = retryErr;
+          }
+        }
+
         if (err && err.status === 400 && !controller.signal.aborted && remainingMs() >= minAttemptBudgetMs) {
           try {
             parsed = await callGeminiModel({
@@ -909,6 +954,7 @@ handler._internal = {
   discoverFlashModels,
   callGeminiModel,
   createAttemptSignal,
+  isTransientNetworkError,
   ipWindows,
   resetModelCache: () => {
     cachedModels = null;
