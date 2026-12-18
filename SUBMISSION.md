@@ -5,7 +5,7 @@
 - **Repository URL:** https://github.com/Nitish-Manikyam/briefready
 - **Access:** **No account or login required. Paste a request or click an example.**
 
-> **Deployment status note:** Build `35960d4` was pushed and verified live on `https://briefready-orpin-mu.vercel.app/` (`engine.js?v=11`, `aiConfigured: true`, `"Try conflict example (both boxes)"`, zero errors). Follow-up timeout hardening (`12s` per attempt / `25s` server total / `27s` frontend wait), the separate 6-case **SYNTHETIC held-out suite** (`tests/held-out.json`, evaluated untuned in rules mode), real-request hand-labelling docs, and these updates are verified locally (`24/24` unit/HTTP checks) and held on local `main` awaiting confirmation to push.
+> **Deployment status note:** Build `1ba98a0` was pushed and verified live on `https://briefready-orpin-mu.vercel.app/` (`engine.js?v=11`, `aiConfigured: true`, `"Try conflict example (both boxes)"`, zero console/network errors). Follow-up updates—explicit `30s` `maxDuration` in `vercel.json`, generalized rule fixes for arbitrary unit-noun conflicts / passive responsibilities / asset nouns / curly apostrophes / ambiguous project-type fallback (`89cb980`–`2ef9dd3`), reclassifying the 6 seen live-AI cases as [`tests/tuning-6.json`](tests/tuning-6.json), a brand-new 4-case **unseen SYNTHETIC held-out set** ([`tests/held-out.json`](tests/held-out.json), evaluated untuned), fresh-clone README verification, and unit test #25 (`25/25` passing)—are held on local `main` awaiting confirmation to push.
 
 ---
 
@@ -25,7 +25,7 @@
   - **Rules mode (`recheckWithReply`):** Splits multi-part answers (`splitReplyClauses`, e.g., separating `"60 photos instead of 40"` from `"move launch before 25 January"`), strips prompt-injection lines (`PROMPT_INJECTION_RE`), extracts concrete facts/responsibilities with verbatim reply quotes, promotes answered `Unclear`/`Missing` topics into `Confirmed` (`source: "reply"`, tracked in `promotedFromReply`), keeps unanswered items open, and checks conservative conflicts (`detectRuleContradictions`) on numbers/counts, dates, prices/budgets, and platform swaps.
   - **AI mode (`api/analyze.js`):** Wraps reply text separately inside `<client_reply>...</client_reply>` untrusted data tags, uses `verifyItemSourceQuote` so every `source: "reply"` quote must appear verbatim (whitespace-normalized) inside `reply` (never hallucinated or misattributed from original text), and requires contradictions to carry verified verbatim quotes on **both** sides (`originalQuote` in `original`, `replyQuote` in `reply`) while excluding conflicting items from `confirmed` until resolved.
   - **Non-silent resolution UI (`Contradictions to resolve` + `resolveContradiction`):** Conflicts render side-by-side with **Keep original** and **Use reply** buttons; picking one updates `confirmed`, preserves quotes needed by other resolved conflicts, drops the resolved question, and updates `Draft brief`, `Deliverables checklist`, and highlighted quotes in **Original request** and **Client’s reply**.
-- **Live & local verification:** Proven across `24/24` automated checks in `tests/unit.js`, local Chromium desktop/mobile E2E checks (`http://localhost:3100/`), and a 4-case **SYNTHETIC** live-AI check on `https://briefready-orpin-mu.vercel.app/` (`2183fc1`), with follow-up rules/prompt parity fixes verified in `tests/unit.js` (`24/24`) awaiting final push.
+- **Live & local verification:** Proven across `25/25` automated checks in `tests/unit.js`, local Chromium desktop/mobile E2E checks (`http://localhost:3100/`), and live-AI checks on `https://briefready-orpin-mu.vercel.app/` (`2183fc1` on 4 synthetic checks; `1ba98a0` on 6 additional synthetic checks), with generalized rules fixes (`2ef9dd3`) and unit tests (`61a33ca`) verified locally (`25/25`) awaiting push.
 
 ### Improvement 2: Project-type-aware, prioritised questions (`Blocker` / `Important` / `Nice to have`)
 **Status: Implemented and verified in both live AI mode (`2183fc1` on Vercel) and rule-based fallback (`public/engine.js`), plus UI override.**
@@ -64,14 +64,15 @@ Every Round 3 change below is committed with real timestamps after `16 Dec 2026 
 3. **Reliability, UX & Concurrency Hardening:**
    - Added **No account or login required. Paste a request or click an example.** plus collapsible **Test it in 2 minutes** `<details>` guide (open by default on desktop `>900px`, closed by default on `<=900px` mobile).
    - Fixed multi-clause reply splitting, update-phrasing conflict detection (`instead of`, `actually`, `change to`, `move to`, `now`, `from Rs. X to Rs. Y`), Draft brief conflict markers, clean factual brief formatting (`Launch before 25 January`, `Client (photos)`), hosting-account auth exclusion (`Vercel account`, `Hosting: Vercel`), `"write and share"` asset phrasing, email-paraphrase deliverable guarding, first-person approval/crowd question suppression, `"To be confirmed"` <-> Missing synchronization, and added **Try conflict example (both boxes)** button.
-   - Tested and verified `6000`-char single lines (`< 500 ms`), emoji-only strings, Devanagari non-English strings, and `15`-request concurrent HTTP bursts (`10` succeed, `5` cleanly return HTTP `429` JSON `rate_limited` with `Retry-After`).
+   - Executed [`tests/tuning-6.json`](tests/tuning-6.json) (`6` cases) live on `1ba98a0`, fixed general numeric unit-noun updates (`instead of`, `from X to Y`, `change X to Y`), passive responsibilities (`will be provided by`, `supplied by`), common asset nouns (`drawings`, `documents`, `spreadsheets`, `SKU sheet`, `logo`, `brand guidelines`, `content`), curly apostrophes, `"minimalist"`, and ambiguous project-type fallback (`"other"`), plus configured `"maxDuration": 30` in `vercel.json` after verifying Hobby function duration limits (`60s` standard / `300s` Fluid Compute in Vercel docs).
+   - Verified `6000`-char single lines (`< 500 ms`), emoji-only strings, Devanagari non-English strings, and `15`-request concurrent HTTP bursts (`10` succeed, `5` cleanly return HTTP `429` JSON `rate_limited` with `Retry-After`).
 
 ---
 
 ## Testing Details (Real Executed Outputs)
 
 ### 1. Automated Unit & HTTP Integration Suite (`node tests/unit.js`)
-Executed cleanly in the current Round 3 codebase (**`24 passed, 0 failed`**):
+Executed cleanly in the current Round 3 codebase (**`25 passed, 0 failed`**):
 
 ```text
 PASS: Rule engine matches shared output schema and verbatim quotes on samples
@@ -98,8 +99,9 @@ PASS: POST /api/analyze handles client reply re-check, <client_reply> untrusted 
 PASS: Improvement 3 evaluation harness skips [TODO] placeholders and scores grounding, false confirmations, and gap recall
 PASS: Step 3 regression (Portfolio + conflict reply): fixes contradictions, clean facts, Vercel-account deliverables, photo timing, and smart questions in AI & rules
 PASS: Live-AI gap fixes: Rs.-dot from..to budgets, write-and-share copy responsibility, clause split, boutique projectType, and email-notification deliverable guard
+PASS: Generalized rules fixes & Vercel 30s config: unit-noun conflicts, passive assets with curly apostrophes, ambiguous portal -> other, and maxDuration=30
 
-Unit/integration summary: 24 passed, 0 failed (total 24).
+Unit/integration summary: 25 passed, 0 failed (total 25).
 ```
 
 ### 2. Improvement 3 Real-Request Evaluation Runner (`node tests/score-real.js`)
@@ -130,19 +132,34 @@ Executed on `https://briefready-orpin-mu.vercel.app/api/analyze` (`2183fc1`, spa
   2. On `synth-04`, rules mode initially missed `"I will write and share the text copy"` and merged `"2 rounds of revisions and WhatsApp booking alerts"` into one clause; fixed `ASSET_DELIVERY_RE` and `splitReplyClauses`.
   3. On `synth-01` and `synth-02`, AI output omitted the main project type on `synth-01` / used `"boutique store"` on `synth-02` and paraphrased a contact form as `"email notifications"` (triggering `"Automated reminder / notification integration"`) while writing `"Hosting: Vercel"`; updated `DRAFT_BRIEF_FIELDS`, `CONFIRMED_DELIV`, and `SYSTEM_INSTRUCTION` without modifying `findVerifiedQuote` or verifier rejection thresholds.
 
-### 5. Separate Held-Out Check (6 NEW SYNTHETIC Held-Out Checks — Untuned Rules Mode)
-Executed via `node tests/run-heldout.js` (`tests/held-out.json`) strictly **without** tuning `public/engine.js` on these inputs (**all 6 cases are SYNTHETIC held-out checks — NOT real requests and NOT the Improvement 3 evaluation**; live-AI comparison awaits quota approval):
+### 5. Earlier Held-Out Check Reclassified as Tuning (`tests/tuning-6.json`, 6 SYNTHETIC Cases: Live AI vs Rules)
+Executed live on deployed `https://briefready-orpin-mu.vercel.app/api/analyze` (`1ba98a0`, spaced `14s` apart). `5/6` answered in `ai` mode (`4695–7136 ms`, `0` failed quotes); `ho-04` hit a transient `fetch failed` network error (`10554 ms`) and fell back gracefully to `rules`. Because inspecting these 6 cases informed generalized rule fixes (`d4d8106`, `2ef9dd3`), these 6 cases are **now classified as SYNTHETIC tuning data** in [`tests/tuning-6.json`](tests/tuning-6.json) (**NOT** real requests and **NOT** Improvement 3):
 
-| Case (SYNTHETIC held-out check) | Key Traits | Rules Type Detected | Conflicts Found (Actual / Expected) | Promoted from Reply | Failed Quotes | Honest Raw Notes (Untuned) |
-| --- | --- | --- | --- | --- | --- | --- |
-| `ho-01`: Staff payroll/attendance portal | Management system, 3-way conflict reply | `management_system` | `2 / 3` | `2` | `0` | Caught Budget (`90k` vs `75k`) & Deadline (`18 Apr` vs `30 May`); missed `35 vs 50 staff members` (`staff members` unit absent from regex) |
-| `ho-02`: College tech fest registration | Event portal, `from..to` + `change to` + passive timing | `event_portal` | `1 / 2` | `1` | `0` | Caught Deadline (`5 Feb` vs `14 Feb`); missed `200 vs 450 participants` (`participants` unit absent); missed passive `"will be provided by"` for `Content provided by`; caught `"next week"` unclear |
-| `ho-03`: Habit-tracking iOS app | Mobile app, non-conflicting reply + reply negation | `mobile_app` | `0 / 0` | `4` | `0` | Zero false conflicts; `"developer account"` did not trigger login; `"No Android version"` promoted verbatim as stated platform restriction |
-| `ho-04`: Tax firm onboarding portal | Single-turn, multi-item negation (`payments, SMS`) | `management_system` | `0 / 0` | `0` | `0` | `"do not need any online payments, subscriptions, or automated SMS alerts"` correctly suppressed false payment/SMS deliverables |
-| `ho-05`: First-person architecture site | Website portfolio, `"I"`/`"my"`, non-conflicting reply | `website_portfolio` | `0 / 0` | `3` | `0` | First-person approval & crowd-size questions suppressed (`Q=6`); `"drawings"` / curly `"I’ll deliver ... soon"` missed `Content provided by` |
-| `ho-06`: B2B wholesale snack store | E-commerce, same price (`Rs. 65k` vs `65k`), reply negation | `ecommerce` | `0 / 0` | `3` | `0` | Correctly avoided false budget conflict when reply confirmed same `Rs. 65,000` amount; `"do not include subscription billing"` cleanly excluded; `"SKU sheet"` missed `Content provided by` |
+| Case (`tuning-6.json`, SYNTHETIC) | Live Mode & Time | Conflicts: AI vs Rules (Before -> After General Fixes) | Promoted (AI / Rules) | Failed AI Quotes | Key Live-AI vs Rules Gaps Inspected |
+| --- | --- | --- | --- | --- | --- |
+| `ho-01`: Staff payroll/attendance portal (`management_system`, 3 conflicts) | `ai` (`6459 ms`) | `3` vs `2` -> `3` (`3/3` expected) | `2` / `1` | `0` | AI caught `35 vs 50 staff members`; rules initially missed `"staff members"` unit -> fixed generally (`d4d8106`); AI also emitted a redundant combined question |
+| `ho-02`: College tech fest registration (`event_portal`, 2 conflicts + passive asset timing) | `ai` (`7136 ms`) | `2` vs `1` -> `2` (`2/2` expected) | `1` / `1` | `0` | AI caught `200 vs 450 participants` & passive `"Sponsor logo files will be provided by the student organizers"`; rules missed both -> fixed generally (`d4d8106`) |
+| `ho-03`: Habit-tracking iOS app (`mobile_app`, 0 conflicts + reply negation) | `ai` (`5289 ms`) | `0` vs `0` -> `0` | `5` / `4` | `0` | Both handled `"developer account"` without false login and kept `"sleek"`/`"AI"` unclear (`ai`: `App Store publishing` missed `Platform or hosting`) |
+| `ho-04`: Tax firm onboarding portal (`other`, single turn + negations) | `rules` fallback (`fetch failed` at `10554 ms`) | `—` vs `0` -> `0` | `—` / `0` | `0` | Live hit transient `fetch failed` fallback; rules initially guessed `management_system` from weak `"export"` alone -> fixed threshold to `"other"` (`d4d8106`) |
+| `ho-05`: First-person architecture portfolio (`website_portfolio`, 0 conflicts) | `ai` (`4695 ms`) | `0` vs `0` -> `0` | `4` / `3` | `0` | AI caught `"minimalist"`, `"soon"`, `"Cloudflare Pages"`; rules missed curly `I’ll` + `"drawings"` & kept `"soon"` suppressed -> fixed generally (`d4d8106`) |
+| `ho-06`: B2B wholesale snack store (`ecommerce`, same price + reply negation) | `ai` (`4786 ms`) | `0` vs `0` -> `0` | `4` / `3` | `0` | Both avoided false budget conflict; AI also promoted `"No subscription billing"`, while rules missed `"SKU sheet"` in `Content provided by` -> fixed (`d4d8106`) |
 
-### 6. Baseline Round 2 Live Gemini Evaluation (`tests/run.js`, 10 SYNTHETIC dev cases)
+### 6. Separate Unseen Held-Out Check (`tests/held-out.json`, 4 NEW SYNTHETIC Cases — Strictly Untuned Rules Mode)
+Written and executed via `node tests/run-heldout.js` strictly **after** all rule edits (`public/engine.js` frozen untouched; **SYNTHETIC held-out checks — NOT real requests and NOT Improvement 3**; zero Gemini calls spent):
+
+| Case (`held-out.json`, SYNTHETIC unseen) | Rules Type / Expected | Conflicts (Actual / Expected) | Promoted | Failed Quotes | Honest Raw Untuned Observations |
+| --- | --- | --- | --- | --- | --- |
+| `ho2-01`: Diagnostic lab booking site (`collection centres`, `$1,400` -> `$1,150`, passive assets) | `website_portfolio` / `website_portfolio` | `2` / `2` | `1` | `0` | Caught `"collection centres"` (`6` vs `10`) and Budget (`$1,400` vs `$1,150`) + `"Launch by 12 May."`; missed `"Lab brochure copy and price PDFs will be supplied..."` leaving `Content: To be confirmed` |
+| `ho2-02`: Hostel management system (`blocks from 8 to 14`, dates, prompt injection, passive guidelines) | `management_system` / `management_system` | `1` / `2` | `3` | `0` | Caught `3 March` vs `19 April`, ignored prompt injection, promoted passive `"Warden team (brand guidelines and spreadsheets)"`; missed `"Update hostel blocks from 8 to 14"` conflict |
+| `ho2-03`: First-person artisan bakery store (curly apostrophes, reply confirmation, negation) | `other` / `ecommerce` | `0` / `0` | `3` | `0` | Handled `I’m`/`I’ll`, promoted `Rs. 48,000` + `5 June` + `2 rounds of revisions`, extracted `Content: Client (product photos...)`; negated `"No mobile app needed"` tied `ecommerce` with `mobile_app`, dropping type to `"other"` |
+| `ho2-04`: Ambiguous scholarship review portal (single turn, relative timing, passive responsibility) | `other` / `other` | `0` / `0` | `0` | `0` | Correctly defaulted to `"other"` instead of `"management_system"` despite `"PDF summary export"`; confirmed passive docs responsibility (`C=1`, single turn), though `"before Monday"` stayed inside actor `"Our coordinator before Monday (...)"` |
+
+### 7. Fresh-Clone Setup Verification (`README.md`)
+Cloned `https://github.com/Nitish-Manikyam/briefready.git` into a temporary directory on Windows (`Node v24.23.0`) and followed only `README.md`:
+- `Copy-Item .env.example .env`, `npm.cmd test`, `npm.cmd run heldout`, `npm.cmd run score:real`, and `node --env-file=.env scripts/dev-server.js` all passed (`/health` returned `200`, `/` returned `200`, `POST /api/analyze` returned clean `ai_unavailable` with `reason: "not_configured"`), and the temp folder was removed afterward.
+- **Documentation fix applied:** Because Windows PowerShell with default `Restricted` execution policy blocks `npm.ps1` (`PSSecurityException`), `README.md` now notes `npm.cmd` or direct `node` commands alongside `npm`.
+
+### 8. Baseline Round 2 Live Gemini Evaluation (`tests/run.js`, 10 SYNTHETIC dev cases)
 Executed during Round 2 against deployed build `dc7bfbf` (with 12s timeout before Round 2's 18s upgrade). **All 10 requests in `tests/requests.json` are SYNTHETIC dev cases, not real client requests:**
 - `7 / 10` ran in AI mode (`3210`–`5208 ms`, avg `4157 ms`); `3 / 10` (`req-05`, `req-06`, `req-09`) hit the earlier `12s` timeout and fell back gracefully to `public/engine.js`; **`0` failed quotes** across all 10 cases. *(No accuracy `%` is claimed from synthetic cases without ground-truth labels.)*
 
@@ -223,7 +240,7 @@ Source: [`survey-evidence.md`](survey-evidence.md) *(Round 2 anonymous 5-respond
 ## Known Limitations
 
 - **Real labelled evaluation set pending team input:** `tests/score-real.js` and `tests/real-requests.json` are implemented and verified with fixtures, but real anonymised labelled client requests remain `[TODO]`. No accuracy percentage is fabricated or claimed.
-- **Round 3 timeouts raised after live tuning checks:** Live checks on `synth-01`–`synth-04` took `7062–8543 ms`, close to the old `8s` attempt ceiling; per-attempt timeout is now `12000 ms` inside a `25000 ms` total budget with a `27000 ms` client wait (`be2fb11`), awaiting push confirmation. Separate **SYNTHETIC held-out checks** (`tests/held-out.json`) were run untuned in rules mode (`0` failed quotes) and await quota confirmation for live AI comparison.
+- **Round 3 timeout headroom & separate held-out boundaries:** Server-side timeout is `12000 ms` per model attempt inside a `25000 ms` total budget with a `27000 ms` client wait (`be2fb11`), backed by explicit `"maxDuration": 30` in `vercel.json` (`89cb980`). On the 6 tuning cases (`tests/tuning-6.json`), `ho-04` experienced one transient `fetch failed` fallback (`10554 ms`) while the other `5` succeeded in `4695–7136 ms`. On the 4 new untuned **SYNTHETIC held-out cases** (`tests/held-out.json`), rules mode stayed clean on quotes (`0` failed quotes) while exposing honest edge gaps (`"brochure copy and price PDFs"`, `"blocks from 8 to 14"`, negated `"No mobile app needed"` affecting type tie-breaking, and `"before Monday"` trailing inside actor text). *(Neither synthetic set represents real client requests.)*
 - **Rule-engine English & regex heuristics:** Fallback mode handles English scoping cues deterministically; non-English requests safely produce general `Missing` questions without false confirmations, while deeper semantic understanding relies on AI mode.
 - **Gemini free-tier quota & cold-start limiter:** Free-tier `RPM`/`RPD` limits can trigger automatic fallback during spikes, and the in-memory `10`/min IP limiter resets across serverless instances.
 - **Conservative rule-based contradiction scope:** Rule-based contradiction detection flags explicit numeric, budget/price, date, and platform swaps conservatively to prevent false alerts; subtle semantic conflicts require AI mode or human review.

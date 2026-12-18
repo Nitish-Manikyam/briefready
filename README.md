@@ -45,13 +45,14 @@ BriefReady turns a raw, ambiguous client message into an editable **Draft brief*
 │   └── dev-server.js       # Zero-dependency local HTTP dev server mirroring Vercel static + serverless routing
 ├── tests/
 │   ├── requests.json       # 10 SYNTHETIC dev test cases (NOT real client requests or survey data)
-│   ├── held-out.json       # 6 NEW SYNTHETIC held-out cases (separate & untuned; NOT real requests)
+│   ├── tuning-6.json       # 6 SYNTHETIC tuning cases (converted from earlier held-out set after live AI & rules inspection)
+│   ├── held-out.json       # 4 NEW unseen SYNTHETIC held-out cases (separate & untuned; NOT real requests)
 │   ├── real-requests.json  # [TODO] Real anonymised labelled evaluation corpus template + labelling instructions
 │   ├── run.js              # Live/local batch runner (rules vs AI quote check & latency comparison)
-│   ├── run-heldout.js      # Held-out runner (`npm run heldout` runs rules mode cleanly with 0 AI calls)
+│   ├── run-heldout.js      # Held-out runner (`node tests/run-heldout.js` runs rules mode cleanly with 0 AI calls)
 │   ├── score-real.js       # Improvement 3 evaluation harness (Confirmed grounding, vague false confirmations, gap recall)
-│   └── unit.js             # Automated unit and HTTP integration test suite (24 tests)
-├── vercel.json             # Vercel static public/ + api/ routing (/health → /api/health) and security headers
+│   └── unit.js             # Automated unit and HTTP integration test suite (25 tests)
+├── vercel.json             # Vercel static public/ + api/ routing (/health → /api/health, maxDuration: 30s) & security headers
 ├── .env.example            # Environment variable placeholders (no secrets)
 ├── SUBMISSION.md           # Round 3 submission summary, improvements status, test outputs, and [TODO] checklist
 ├── survey-evidence.md      # Anonymous 5-respondent user testing & survey evidence
@@ -115,25 +116,28 @@ GEMINI_API_KEY=your_google_ai_studio_key
 # GEMINI_FALLBACK_MODEL=gemini-2.5-flash-lite
 ```
 
-*(Note: `npm run dev` does not automatically load `.env` without Node `--env-file=.env`; on Windows PowerShell set `$env:GEMINI_API_KEY="..."` before running `npm run dev`, or run `node --env-file=.env scripts/dev-server.js`.)*
+*(Note: `npm run dev` does not automatically load `.env`; use `node --env-file=.env scripts/dev-server.js` or set `$env:GEMINI_API_KEY="..."` before starting. Set `PORT=3100` / `$env:PORT=3100` if port `3000` is occupied.)*
 
 ### 2. Start the local server
 
 ```bash
-npm run dev
+node scripts/dev-server.js
 ```
+*(Or `npm run dev` on macOS/Linux/Git Bash, and `npm.cmd run dev` on Windows PowerShell if PowerShell blocks `npm.ps1` under `Restricted` execution policy. Verified cleanly in a fresh GitHub clone on Windows Node `v24.23.0`.)*
 
 Open `http://localhost:3000`. Verify health at `http://localhost:3000/health` (`{ "ok": true, "service": "briefready", "aiConfigured": false|true, ... }`).
 
 ### 3. Run automated tests and evaluation harnesses
 
 ```bash
-npm test
-npm run score:real
+node tests/unit.js
+node tests/run-heldout.js
+node tests/score-real.js
 ```
+*(Equivalent `npm` scripts: `npm test`, `npm run heldout`, `npm run score:real` — use `npm.cmd` in Windows PowerShell if `npm.ps1` execution is disabled.)*
 
-- `npm test` (`node tests/unit.js`) runs **24 automated unit and HTTP integration checks** (rule engine, Confirmed-only brief/checklist, responsibilities, project types + priorities, client reply re-check + contradictions, single-call reply check, `12s / 25s / 27s` timeout margins & fallback, Step 3 portfolio + conflict regression, live-AI tuning fixes, validation + HTTP `413` + rate limits + fallback reason codes, gated `/health?probe=ai`, mocked Gemini responses & dual-model fallback, emoji/Devanagari/long-line/burst resilience, and Improvement 3 harness tests).
-- `npm run heldout` (`node tests/run-heldout.js`) evaluates the **6 NEW SYNTHETIC held-out cases** (`tests/held-out.json`) in untuned rules mode (`--with-ai --delay=14000` compares against live AI when approved).
+- `npm test` (`node tests/unit.js`) runs **25 automated unit and HTTP integration checks** (rule engine, Confirmed-only brief/checklist, responsibilities, project types + priorities, client reply re-check + contradictions, single-call reply check, `12s / 25s / 27s` timeout margins & fallback, `vercel.json` `maxDuration: 30`, generalized unit-noun conflict matching, passive responsibilities/curly apostrophes/asset nouns, ambiguous type fallback, Step 3 portfolio + conflict regression, validation + HTTP `413` + rate limits + fallback reason codes, gated `/health?probe=ai`, mocked Gemini responses & dual-model fallback, emoji/Devanagari/long-line/burst resilience, and Improvement 3 harness tests).
+- `npm run heldout` (`node tests/run-heldout.js`) evaluates the **4 NEW unseen SYNTHETIC held-out cases** (`tests/held-out.json`) in untuned rules mode (`--with-ai --delay=14000` compares against live AI when approved). The earlier 6 cases now live in `tests/tuning-6.json`.
 - `npm run score:real` (`node tests/score-real.js`) runs the Improvement 3 evaluation harness against `tests/real-requests.json` (skips `[TODO]` template items and refuses to report fabricated metrics until real labelled requests are supplied).
 - `npm run eval -- http://localhost:3000 --delay=13500` (`node tests/run.js`) runs the batch rules-vs-AI comparison against the **10 SYNTHETIC dev cases** in `tests/requests.json` (wait `>= 13500 ms` between requests for Gemini free-tier RPM limits).
 
@@ -180,7 +184,7 @@ node tests/score-real.js --url=https://briefready-orpin-mu.vercel.app --delay=14
    - Framework Preset: `Other` (matches `vercel.json`)
    - Root Directory: `.`
    - Build Command: *(leave empty / `null` per `vercel.json`)*
-   - Output Directory: `public` (configured in `vercel.json`)
+   - Output Directory: `public` (configured in `vercel.json`, which also sets explicit `"maxDuration": 30` for `api/*.js`)
 3. In **Vercel → Project Settings → Environment Variables**, add:
    - `GEMINI_API_KEY`: your Google AI Studio API key
    - `HEALTH_PROBE_KEY` *(recommended)*: random secret to authorize `/health?probe=ai&key=...` diagnostics
@@ -241,7 +245,7 @@ See [survey-evidence.md](survey-evidence.md) for the full anonymous 6-question R
 ## Known Limitations
 
 - **Real labelled evaluation corpus still `[TODO]`:** `tests/real-requests.json` provides the anonymised labelling schema, instructions, and `tests/score-real.js` scoring harness, but still contains only a `[TODO]` placeholder until real anonymised freelancer/client requests are added by the team. **No accuracy percentage is claimed** for either mode yet. The 10 cases in [`tests/requests.json`](tests/requests.json) are strictly **SYNTHETIC dev cases**.
-- **Round 3 live-AI tuning vs separate held-out evaluation:** Deployed build `2183fc1` was evaluated live on 4 **SYNTHETIC** dev cases (`4/4` in `ai` mode, `7062–8543 ms`, `0` failed quotes); parity fixes (`972856a`, `434efc6`, `9ad71c9`) were tuned specifically on those 4 earlier synthetic cases. A **separate** 6-case **SYNTHETIC held-out check** ([`tests/held-out.json`](tests/held-out.json)) was then evaluated **untuned** in rules mode (`0` failed quotes, correctly skipped `ho-04`/`ho-06` negations and avoided false conflicts on `ho-06`, while revealing unseen rules limits on `"staff members"`/`"participants"` counts and passive `"will be provided by"` phrasing); live AI comparison on the 6 held-out checks awaits Gemini quota confirmation, and timeout margins were raised to `12s / 25s / 27s` (`be2fb11`). *(Neither set is real client requests or the Improvement 3 evaluation.)*
+- **Round 3 live-AI tuning vs separate held-out evaluations:** Deployed build `2183fc1` was evaluated live on 4 earlier **SYNTHETIC** dev cases (`4/4` `ai` mode, `7062–8543 ms`, `0` failed quotes) and tuned (`972856a`, `434efc6`, `9ad71c9`). A **6-case live-AI vs rules check** on deployed `1ba98a0` (`tests/tuning-6.json`, spaced `14s` apart) then returned `5/6` in `ai` mode (`4695–7136 ms`, `0` failed quotes) while `ho-04` hit a transient `fetch failed` network error at `10554 ms` and fell back to `rules`; inspecting those gaps led to **general** rules fixes (`d4d8106`, `2ef9dd3`) for arbitrary unit-noun conflicts, passive responsibilities, common asset nouns, curly apostrophes, and ambiguous project-type fallback, plus an explicit `30s` `maxDuration` in `vercel.json` (`89cb980`). All 6 seen cases were reclassified as **SYNTHETIC tuning data** (`tests/tuning-6.json`), and a **brand-new 4-case unseen SYNTHETIC held-out set** (`tests/held-out.json`, `ho2-01`–`ho2-04`) was evaluated **strictly untuned** in rules mode (`0` failed quotes; `ho2-01` caught `2/2` conflicts including `"collection centres"`, while honest gaps remained on `"brochure copy and price PDFs"`, `"hostel blocks from 8 to 14"`, negated `"No mobile app needed"` tying `"ecommerce"` into `"other"`, and trailing `"before Monday"` inside `Content` formatting). *(None of the synthetic sets represent real client requests or the Improvement 3 evaluation.)*
 - **Free-tier Gemini rate limits & latency:** Free-tier `RPM`/`RPD` limits can return HTTP `429` or time out under concurrent judge usage; BriefReady automatically falls back to `public/engine.js` (`Rule-based draft (AI unavailable)` with clear retry/reason notices).
 - **Rule-engine English heuristic boundaries:** `public/engine.js` targets English client phrasing; non-English requests (verified cleanly with Devanagari and emoji-only inputs) degrade safely into Missing/Unclear scoping prompts without hallucinating `Confirmed` facts, though multi-language parsing requires future rules or AI mode.
 - **Stateless per-instance IP limiter:** The `10` requests/minute rate limit in `api/analyze.js` lives in serverless process memory and resets across cold starts or multiple instances.
