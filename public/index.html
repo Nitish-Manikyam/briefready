@@ -700,6 +700,8 @@ const resBtn=e.target.closest("[data-resolve]");
 if(resBtn&&currentResult){
   const updated=resolveContradiction(currentResult,resBtn.dataset.cid,resBtn.dataset.resolve,currentInputText);
   render(updated,currentInputText,currentFallbackMeta,currentReplyText);
+  const nextBtn=$('section[data-k="conflict"] [data-resolve]')||$("#cp");
+  if(nextBtn)nextBtn.focus();
   return;
 }
 const cpBtn=e.target.closest("#cp");
@@ -752,9 +754,10 @@ if(e.target&&e.target.id==="ptype-select"&&currentResult){
     e.target.value=currentResult.projectType||"other";
     return;
   }
-  const combined=currentReplyText?`${currentInputText}\n${currentReplyText}`:currentInputText;
-  const updated=applyProjectType(currentResult,e.target.value,combined);
+  const updated=applyProjectType(currentResult,e.target.value,currentInputText,currentReplyText);
   render(updated,currentInputText,currentFallbackMeta,currentReplyText);
+  const nextSel=$("#ptype-select");
+  if(nextSel)nextSel.focus();
   return;
 }
 if(e.target.type==="checkbox"){hasUserEdits=true;e.target.closest("li").classList.toggle("done",e.target.checked);}

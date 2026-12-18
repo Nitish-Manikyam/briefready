@@ -1783,6 +1783,18 @@ async function main() {
       );
       const pdfBrief = Object.fromEntries(buildDraftBrief(passiveCopyPdf.confirmed).map(f => [f.label, f.value]));
       assert.strictEqual(pdfBrief["Content provided by"], "Our clinic coordinator (Lab brochure copy and price PDFs)");
+
+      // Switching project type on a reply-rechecked rules brief must preserve hasReply, promotions, and resolved contradictions
+      const resolvedBeforeSwitch = resolveContradiction(zonesOut, zonesOut.contradictions[0].id, "reply", "Build a dispatch portal covering 3 delivery zones with live order tracking.");
+      const switchedReplyType = applyProjectType(
+        resolvedBeforeSwitch,
+        "ecommerce",
+        "Build a dispatch portal covering 3 delivery zones with live order tracking.",
+        "Increase delivery zones from 3 to 8 and set launch on 10 June."
+      );
+      assert.strictEqual(switchedReplyType.hasReply, true, "applyProjectType must preserve hasReply in rules mode");
+      assert.strictEqual(switchedReplyType.projectType, "ecommerce");
+      assert(switchedReplyType.contradictions.every(c => c.resolution === "resolved_reply"), "applyProjectType must preserve contradiction resolutions");
     });
   } finally {
     await new Promise(resolve => server.close(resolve));

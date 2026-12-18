@@ -1131,16 +1131,32 @@
     return reconcileWithDraftBrief(baseOut, input);
   }
 
-  function applyProjectType(analysis, newType, originalText) {
+  function applyProjectType(analysis, newType, originalText, replyText = "") {
     if (!analysis || typeof analysis !== "object") return analyse(originalText, { projectType: newType });
     const targetType = PROJECT_TYPES.some(t => t.id === newType) ? newType : (analysis.detectedType || "other");
+    const reply = String(replyText || "");
+    const combinedText = reply.trim() ? `${String(originalText || "")}\n${reply}` : originalText;
     if (analysis.mode === "rules") {
-      const updated = analyse(originalText, { projectType: targetType });
+      let updated = (analysis.hasReply || reply.trim())
+        ? recheckWithReply(originalText, reply, { projectType: targetType })
+        : analyse(originalText, { projectType: targetType });
+      if (Array.isArray(analysis.contradictions)) {
+        for (const oldC of analysis.contradictions) {
+          if (oldC && (oldC.resolution === "resolved_original" || oldC.resolution === "resolved_reply")) {
+            const matchNew = (updated.contradictions || []).find(nc =>
+              nc.originalQuote === oldC.originalQuote && nc.replyQuote === oldC.replyQuote
+            );
+            if (matchNew) {
+              updated = resolveContradiction(updated, matchNew.id, oldC.resolution === "resolved_reply" ? "reply" : "original", originalText);
+            }
+          }
+        }
+      }
       updated.detectedType = analysis.detectedType || updated.detectedType;
       return updated;
     }
 
-    const typeMissing = getMissingChecklist(originalText, targetType);
+    const typeMissing = getMissingChecklist(combinedText, targetType);
     const existingMissing = Array.isArray(analysis.missing) ? analysis.missing : [];
     const mergedMissing = [];
     const seenTopic = new Set();
