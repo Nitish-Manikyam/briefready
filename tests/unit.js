@@ -1524,6 +1524,53 @@ async function main() {
       assert(aiSynced.missing.some(m => /revisions/i.test(m.topic)), "AI sync must ensure missing To be confirmed Revisions appears in Missing");
       assert(aiSynced.missing.some(m => /definition of done/i.test(m.topic)), "AI sync must ensure missing Definition of done appears in Missing");
     });
+
+    await test("Live-AI gap fixes: Rs.-dot from..to budgets, write-and-share copy responsibility, clause split, boutique projectType, and email-notification deliverable guard", () => {
+      // 1. synth-02 regression: "from Rs. 45,000 to Rs. 30,000" must not stop on period in "Rs."
+      const ecomOrig = "We want an online boutique store for handmade soaps with cart, checkout, and Razorpay payments. Need 8 pages, budget is Rs. 45,000 fixed, launch on 10 March.";
+      const ecomReply = "Change budget from Rs. 45,000 to Rs. 30,000 and include 12 pages instead of 8 pages. Launch is now 28 March, and the store owner will upload all product photos.";
+      const ecomOut = recheckWithReply(ecomOrig, ecomReply);
+      assert.strictEqual(ecomOut.contradictions.length, 3, "Rules mode must catch all 3 conflicts including Rs. 45,000 -> Rs. 30,000");
+      assert(ecomOut.contradictions.some(c => c.topic === "Budget"));
+      assert(ecomOut.contradictions.some(c => c.topic === "Pages or scope"));
+      assert(ecomOut.contradictions.some(c => c.topic === "Deadline"));
+
+      const ecomBrief = Object.fromEntries(buildDraftBrief(ecomOut.confirmed, ecomOut.contradictions).map(f => [f.label, f]));
+      assert(ecomBrief["Responsibilities"].value.includes("store owner"), "Store owner photo upload must populate Responsibilities");
+      assert.strictEqual(ecomBrief["Budget"].hasConflict, true);
+
+      // Clean boutique store label in AI mode must populate Project type or deliverable
+      const aiBoutiqueBrief = Object.fromEntries(
+        buildDraftBrief([{ text: "Handmade soap boutique store", quote: "online boutique store for handmade soaps" }]).map(f => [f.label, f.value])
+      );
+      assert.strictEqual(aiBoutiqueBrief["Project type or deliverable"], "Handmade soap boutique store");
+
+      // 2. synth-04 regression: "I will write and share the text copy next week" + split revisions vs WhatsApp alerts
+      const nutOrig = "I need a simple consulting website for my nutrition practice with an appointment booking form. I will write and share the text copy next week. Launch by 12 February.";
+      const nutReply = "Fixed budget is Rs. 20,000, hosted on Netlify. Also include 2 rounds of revisions and WhatsApp booking alerts.";
+      const nutOut = recheckWithReply(nutOrig, nutReply);
+      const nutBrief = Object.fromEntries(buildDraftBrief(nutOut.confirmed, nutOut.contradictions).map(f => [f.label, f.value]));
+      assert.strictEqual(nutBrief["Content provided by"], "Client (text copy)");
+      assert(nutBrief["Responsibilities"].includes("text copy"));
+      assert.strictEqual(nutBrief["Revisions"], "2 rounds of revisions", "Revisions must split cleanly from WhatsApp booking alerts");
+      assert(!nutBrief["Revisions"].includes("WhatsApp"), "WhatsApp booking alerts must stay out of Revisions field");
+      assert(nutBrief["Key features"].includes("WhatsApp booking alerts"));
+
+      // 3. Contact form paraphrased by AI as "email notifications" must not invent Automated reminder deliverable,
+      // while "Hosting: Vercel" must map to Deployment to stated hosting.
+      const deliv = buildDeliverables(
+        [
+          { text: "Contact form with email notifications", quote: "a contact form that emails me" },
+          { text: "Hosting: Vercel", quote: "hosted on our Vercel account" }
+        ],
+        [],
+        [],
+        []
+      ).confirmedChecklist.map(d => d.text);
+      assert(deliv.includes("Contact form with email delivery"));
+      assert(deliv.includes("Deployment to stated hosting"));
+      assert(!deliv.includes("Automated reminder / notification integration"), "Contact form email paraphrase must not trigger SMS/reminder deliverable");
+    });
   } finally {
     await new Promise(resolve => server.close(resolve));
   }
