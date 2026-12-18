@@ -1574,6 +1574,70 @@ async function main() {
       assert(deliv.includes("Deployment to stated hosting"));
       assert(!deliv.includes("Automated reminder / notification integration"), "Contact form email paraphrase must not trigger SMS/reminder deliverable");
     });
+
+    await test("Generalized rules fixes & Vercel 30s config: unit-noun conflicts, passive assets with curly apostrophes, ambiguous portal -> other, and maxDuration=30", () => {
+      const vercelCfg = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "vercel.json"), "utf8"));
+      assert.strictEqual(vercelCfg.functions["api/*.js"].maxDuration, 30, "vercel.json must configure maxDuration=30 for api/*.js");
+
+      // 1. General numeric unit-noun updates ("instead of", "from X to Y")
+      const warehouseOut = recheckWithReply(
+        "We need a dispatch site for 5 warehouses across the region. Launch on 10 March.",
+        "Make it 12 warehouses instead of 5 please."
+      );
+      assert(
+        warehouseOut.contradictions.some(c => /warehouses/i.test(c.topic) && c.originalQuote.includes("5 warehouses") && c.replyQuote.includes("12 warehouses instead of 5")),
+        "Arbitrary unit noun ('warehouses') must flag contradiction"
+      );
+
+      const staffAndPartOut = recheckWithReply(
+        "Build a portal for 200 participants and 35 staff members.",
+        "Change capacity from 200 participants to 450 participants, and expand to 50 staff members instead of 35."
+      );
+      assert(staffAndPartOut.contradictions.some(c => /participants/i.test(c.topic)), "Must catch 'from 200 participants to 450 participants'");
+      assert(staffAndPartOut.contradictions.some(c => /staff members/i.test(c.topic)), "Must catch '50 staff members instead of 35'");
+
+      // Month names and phases must never emit bogus Count conflicts
+      const noBogusDateCount = recheckWithReply("Phase 1 launches on 15 April.", "Move phase 1 launch to 30 May.");
+      assert(!noBogusDateCount.contradictions.some(c => /^Count /i.test(c.topic)), "Month names/phase must not create bogus Count conflicts");
+      assert(noBogusDateCount.contradictions.some(c => c.topic === "Deadline"), "Should still flag Deadline contradiction cleanly");
+
+      // 2. Passive responsibilities, new asset nouns (drawings/documents/SKU sheet/brand guidelines), and curly apostrophes
+      const passiveReply = recheckWithReply(
+        "I’ll deliver all project drawings in a Google Drive folder soon. Need a website by 10 March.",
+        "Sponsor logo files and brand guidelines will be provided by the student organizers next week. Documents and SKU sheet will be supplied by operations."
+      );
+      const drawingsConf = passiveReply.confirmed.find(c => /project drawings/i.test(c.quote));
+      assert(drawingsConf && drawingsConf.quote.includes("I’ll deliver"), "Curly apostrophe active responsibility must confirm verbatim");
+      const passiveLogo = passiveReply.confirmed.find(c => /student organizers/i.test(c.quote));
+      const passiveOps = passiveReply.confirmed.find(c => /operations/i.test(c.quote));
+      assert(passiveLogo && passiveLogo.source === "reply", "Passive 'will be provided by' must promote cleanly");
+      assert(passiveOps && passiveOps.source === "reply", "Passive 'will be supplied by' with documents/SKU sheet must promote cleanly");
+      assert(
+        passiveReply.unclear.some(u => u.why === "Timing for asset delivery is not a date" && u.quote === "soon"),
+        "Project deadline in reply must not suppress asset-delivery timing ambiguity"
+      );
+      assert(
+        passiveReply.unclear.some(u => u.why === "Timing for asset delivery is not a date" && u.quote === "next week"),
+        "Passive asset sentence must keep trailing 'next week' under Unclear timing"
+      );
+
+      const pBrief = Object.fromEntries(buildDraftBrief(passiveReply.confirmed).map(f => [f.label, f.value]));
+      assert(pBrief["Content provided by"].includes("Client (project drawings)"), "Should clean curly-apostrophe first-person upload");
+      assert(pBrief["Content provided by"].includes("Student organizers (Sponsor logo files and brand guidelines)"), "Should clean passive supplier formatting");
+      assert(pBrief["Content provided by"].includes("Operations (Documents and SKU sheet)"), "Should include documents and SKU sheet");
+
+      // 3. Ambiguous single-weak-signal portal defaults to Other instead of Management system
+      assert.strictEqual(
+        detectProjectType("Need a custom client onboarding checklist portal for our tax firm with PDF summary export."),
+        "other",
+        "Single weak 'export' keyword must default ambiguous portal to 'other'"
+      );
+      assert.strictEqual(
+        detectProjectType("Need an online portal with orders and CSV export."),
+        "other",
+        "Tied weak domain signals must default to 'other'"
+      );
+    });
   } finally {
     await new Promise(resolve => server.close(resolve));
   }
