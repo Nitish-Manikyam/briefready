@@ -48,7 +48,7 @@ BriefReady turns a raw, ambiguous client message into an editable **Draft brief*
 │   ├── real-requests.json  # [TODO] Real anonymised labelled evaluation corpus template + labelling instructions
 │   ├── run.js              # Live/local batch runner (rules vs AI quote check & latency comparison)
 │   ├── score-real.js       # Improvement 3 evaluation harness (Confirmed grounding, vague false confirmations, gap recall)
-│   └── unit.js             # Automated unit and HTTP integration test suite (23 tests)
+│   └── unit.js             # Automated unit and HTTP integration test suite (24 tests)
 ├── vercel.json             # Vercel static public/ + api/ routing (/health → /api/health) and security headers
 ├── .env.example            # Environment variable placeholders (no secrets)
 ├── SUBMISSION.md           # Round 3 submission summary, improvements status, test outputs, and [TODO] checklist
@@ -130,7 +130,7 @@ npm test
 npm run score:real
 ```
 
-- `npm test` (`node tests/unit.js`) runs **23 automated unit and HTTP integration checks** (rule engine, Confirmed-only brief/checklist, responsibilities, project types + priorities, client reply re-check + contradictions, Step 3 portfolio + conflict regression across AI & rules, validation + HTTP `413` + rate limits + fallback reason codes, gated `/health?probe=ai`, mocked Gemini responses & dual-model timeout fallback, emoji/Devanagari/long-line/burst resilience, and Improvement 3 harness tests).
+- `npm test` (`node tests/unit.js`) runs **24 automated unit and HTTP integration checks** (rule engine, Confirmed-only brief/checklist, responsibilities, project types + priorities, client reply re-check + contradictions, Step 3 portfolio + conflict regression, live-AI comparison gap fixes across AI & rules, validation + HTTP `413` + rate limits + fallback reason codes, gated `/health?probe=ai`, mocked Gemini responses & dual-model timeout fallback, emoji/Devanagari/long-line/burst resilience, and Improvement 3 harness tests).
 - `npm run score:real` (`node tests/score-real.js`) runs the Improvement 3 evaluation harness against `tests/real-requests.json` (skips `[TODO]` template items and refuses to report fabricated metrics until real labelled requests are supplied). Once real requests are filled in:
   ```bash
   node tests/score-real.js --mode=rules
@@ -206,7 +206,7 @@ See [survey-evidence.md](survey-evidence.md) for the full anonymous 6-question R
 ## Known Limitations
 
 - **Real labelled evaluation corpus still `[TODO]`:** `tests/real-requests.json` provides the anonymised labelling schema, instructions, and `tests/score-real.js` scoring harness, but still contains only a `[TODO]` placeholder until real anonymised freelancer/client requests are added by the team. **No accuracy percentage is claimed** for either mode yet. The 10 cases in [`tests/requests.json`](tests/requests.json) are strictly **SYNTHETIC dev cases**.
-- **Round 3 live Gemini AI evaluation pending deployment & quota approval:** Round 3 AI behavior in `api/analyze.js` (project types, priorities, client reply re-check, contradictions) is thoroughly verified with `23/23` automated tests using mocked Gemini responses and local rules-mode browser runs; live Round 3 end-to-end Gemini evaluation awaits pushing the Round 3 commits to Vercel and running `tests/run.js` / `tests/score-real.js` with team quota approval.
+- **Round 3 live-AI smoke comparison complete on 4 SYNTHETIC dev cases (`24/24` automated unit/HTTP checks passing):** Deployed build `2183fc1` was verified live on `https://briefready-orpin-mu.vercel.app/` (`4/4` synthetic dev cases ran in `ai` mode in `7062–8543 ms`, `0` failed quotes, zero false contradictions). Differences exposed between live AI and rules mode (such as `from Rs. 45,000 to Rs. 30,000` dot-in-range splitting, `write and share the text copy`, boutique store deliverable wording, and email-notification deliverable guarding) were fixed and unit-tested locally (`24/24`), awaiting push confirmation to deploy those follow-up fixes. *(These 4 dev cases are **SYNTHETIC** only — NOT real client requests and NOT the Improvement 3 evaluation.)*
 - **Free-tier Gemini rate limits & latency:** Free-tier `RPM`/`RPD` limits can return HTTP `429` or time out under concurrent judge usage; BriefReady automatically falls back to `public/engine.js` (`Rule-based draft (AI unavailable)` with clear retry/reason notices).
 - **Rule-engine English heuristic boundaries:** `public/engine.js` targets English client phrasing; non-English requests (verified cleanly with Devanagari and emoji-only inputs) degrade safely into Missing/Unclear scoping prompts without hallucinating `Confirmed` facts, though multi-language parsing requires future rules or AI mode.
 - **Stateless per-instance IP limiter:** The `10` requests/minute rate limit in `api/analyze.js` lives in serverless process memory and resets across cold starts or multiple instances.

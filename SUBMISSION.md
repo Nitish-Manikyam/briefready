@@ -5,7 +5,7 @@
 - **Repository URL:** https://github.com/Nitish-Manikyam/briefready
 - **Access:** **No account or login required. Paste a request or click an example.**
 
-> **Deployment status note:** Round 3 code, hardening, documentation, and local automated/browser tests (`23/23` unit/HTTP checks + local Chromium E2E runs) are complete on local `main`. Pushing to GitHub (`origin/main`) deploys these Round 3 updates to Vercel (`https://briefready-orpin-mu.vercel.app/`), which currently serves the Round 2 build (`b06473d`) until push confirmation.
+> **Deployment status note:** Build `2183fc1` was pushed and verified live on `https://briefready-orpin-mu.vercel.app/` (`engine.js?v=11`, `aiConfigured: true`, `"Try conflict example (both boxes)"`, and `4/4` synthetic dev cases running in live `AI` mode). Follow-up gap fixes discovered during that live-AI vs rules comparison (`972856a`, `434efc6`, `9ad71c9`, plus these docs updates) are verified locally (`24/24` unit/HTTP checks) and held on local `main` awaiting confirmation to push.
 
 ---
 
@@ -25,10 +25,10 @@
   - **Rules mode (`recheckWithReply`):** Splits multi-part answers (`splitReplyClauses`, e.g., separating `"60 photos instead of 40"` from `"move launch before 25 January"`), strips prompt-injection lines (`PROMPT_INJECTION_RE`), extracts concrete facts/responsibilities with verbatim reply quotes, promotes answered `Unclear`/`Missing` topics into `Confirmed` (`source: "reply"`, tracked in `promotedFromReply`), keeps unanswered items open, and checks conservative conflicts (`detectRuleContradictions`) on numbers/counts, dates, prices/budgets, and platform swaps.
   - **AI mode (`api/analyze.js`):** Wraps reply text separately inside `<client_reply>...</client_reply>` untrusted data tags, uses `verifyItemSourceQuote` so every `source: "reply"` quote must appear verbatim (whitespace-normalized) inside `reply` (never hallucinated or misattributed from original text), and requires contradictions to carry verified verbatim quotes on **both** sides (`originalQuote` in `original`, `replyQuote` in `reply`) while excluding conflicting items from `confirmed` until resolved.
   - **Non-silent resolution UI (`Contradictions to resolve` + `resolveContradiction`):** Conflicts render side-by-side with **Keep original** and **Use reply** buttons; picking one updates `confirmed`, preserves quotes needed by other resolved conflicts, drops the resolved question, and updates `Draft brief`, `Deliverables checklist`, and highlighted quotes in **Original request** and **Client’s reply**.
-- **Tests:** Proven in `tests/unit.js` (reply promotion, unanswered retention, conservative conflict flagging, unverified reply quote rejection, reply prompt-injection neutralization, and multi-conflict resolution preserving both decisions) and local Chromium (`http://localhost:3000/`).
+- **Live & local verification:** Proven across `24/24` automated checks in `tests/unit.js`, local Chromium desktop/mobile E2E checks (`http://localhost:3100/`), and a 4-case **SYNTHETIC** live-AI check on `https://briefready-orpin-mu.vercel.app/` (`2183fc1`), with follow-up rules/prompt parity fixes verified in `tests/unit.js` (`24/24`) awaiting final push.
 
 ### Improvement 2: Project-type-aware, prioritised questions (`Blocker` / `Important` / `Nice to have`)
-**Status: Implemented and verified locally in both AI mode (`api/analyze.js`) and rule-based fallback (`public/engine.js`), plus UI override.**
+**Status: Implemented and verified in both live AI mode (`2183fc1` on Vercel) and rule-based fallback (`public/engine.js`), plus UI override.**
 - **Project types (`PROJECT_TYPES`):** `Website or portfolio` (`website_portfolio`), `E-commerce` (`ecommerce`), `Mobile app` (`mobile_app`), `Management system` (`management_system`), `Event or registration portal` (`event_portal`), and `Other` (`other`).
 - **Type-specific scoping checklists:** Both AI (`SYSTEM_INSTRUCTION` + `RESPONSE_SCHEMA`) and rules mode (`detectProjectType` + `CORE_MISS` + `TYPE_MISS`) tailor `Missing` checks to the project type (e.g., payments/catalog/delivery for e-commerce; modules/roles/permissions/data import for management systems; target OS/store accounts/auth for mobile apps; registration flow/attendee ticketing/check-in for event portals; page list/assets/SEO for portfolios).
 - **Risk-ranked priorities (`PRIORITY_LEVELS`):** Every `unclear`, `missing`, and `prioritizedQuestions` entry receives a `Blocker`, `Important`, or `Nice to have` label, sorted strictly by priority (`sortPrioritizedQuestions`), and rendered with WCAG AA verified priority badges in the UI and priority tags in Markdown export. Users can switch the detected `#ptype-select` dropdown manually at any time (`applyProjectType`) with an edit-loss confirmation guard.
@@ -63,7 +63,7 @@ Every Round 3 change below is committed with real timestamps after `16 Dec 2026 
    - **Local dev server hardening (`scripts/dev-server.js`):** Uses fixed base `"http://localhost"` in `new URL(...)` instead of trusting arbitrary `Host` headers.
 3. **Reliability, UX & Concurrency Hardening:**
    - Added **No account or login required. Paste a request or click an example.** plus collapsible **Test it in 2 minutes** `<details>` guide (open by default on desktop `>900px`, closed by default on `<=900px` mobile).
-   - Fixed multi-clause reply splitting, update-phrasing conflict detection (`instead of`, `actually`, `change to`, `move to`, `now`), Draft brief conflict markers, clean factual brief formatting (`Launch before 25 January`, `Client (photos)`), hosting-account auth exclusion (`Vercel account`), first-person approval/crowd question suppression, `"To be confirmed"` <-> Missing synchronization, and added **Try conflict example (both boxes)** button.
+   - Fixed multi-clause reply splitting, update-phrasing conflict detection (`instead of`, `actually`, `change to`, `move to`, `now`, `from Rs. X to Rs. Y`), Draft brief conflict markers, clean factual brief formatting (`Launch before 25 January`, `Client (photos)`), hosting-account auth exclusion (`Vercel account`, `Hosting: Vercel`), `"write and share"` asset phrasing, email-paraphrase deliverable guarding, first-person approval/crowd question suppression, `"To be confirmed"` <-> Missing synchronization, and added **Try conflict example (both boxes)** button.
    - Tested and verified `6000`-char single lines (`< 500 ms`), emoji-only strings, Devanagari non-English strings, and `15`-request concurrent HTTP bursts (`10` succeed, `5` cleanly return HTTP `429` JSON `rate_limited` with `Retry-After`).
 
 ---
@@ -71,7 +71,7 @@ Every Round 3 change below is committed with real timestamps after `16 Dec 2026 
 ## Testing Details (Real Executed Outputs)
 
 ### 1. Automated Unit & HTTP Integration Suite (`node tests/unit.js`)
-Executed cleanly in the current Round 3 codebase (**`23 passed, 0 failed`**):
+Executed cleanly in the current Round 3 codebase (**`24 passed, 0 failed`**):
 
 ```text
 PASS: Rule engine matches shared output schema and verbatim quotes on samples
@@ -97,8 +97,9 @@ PASS: POST /api/analyze defaults to 18s total / 8s per-attempt timeout and uses 
 PASS: POST /api/analyze handles client reply re-check, <client_reply> untrusted tagging, and drops unverified reply quotes
 PASS: Improvement 3 evaluation harness skips [TODO] placeholders and scores grounding, false confirmations, and gap recall
 PASS: Step 3 regression (Portfolio + conflict reply): fixes contradictions, clean facts, Vercel-account deliverables, photo timing, and smart questions in AI & rules
+PASS: Live-AI gap fixes: Rs.-dot from..to budgets, write-and-share copy responsibility, clause split, boutique projectType, and email-notification deliverable guard
 
-Unit/integration summary: 23 passed, 0 failed (total 23).
+Unit/integration summary: 24 passed, 0 failed (total 24).
 ```
 
 ### 2. Improvement 3 Real-Request Evaluation Runner (`node tests/score-real.js`)
@@ -114,8 +115,23 @@ Verified in headless Chromium against the local dev server in Round 3:
 - **Step 3 fixes browser check (`http://localhost:3100/`):** Verified **Try conflict example (both boxes)** rendered `Contradictions to resolve` (`Count (photos)` + `Deadline`), highlighted both unresolved fields inside `Draft brief` (`Pages or scope` and `Deadline`), set `Content provided by` to `Client (photos)`, suppressed `Decision maker` / `Target users`, excluded `User login / admin access` from `Deliverables checklist`, asked when photos will be sent for `"next week"`, and merged style/Squarespace into one question. Resolving both contradictions via `Use reply` updated `Deadline` to `"Launch before 25 January"`, `Pages or scope` to `"About page; 60 photos"`, added `Image gallery (matching stated scope)`, triggered `"Brief copied"`, and passed `375x812` mobile viewport (`0` horizontal overflow across `72` elements, `#judge-guide` collapsed by default, `0` console/network errors).
 - **Accessibility color contrast check:** Calculated WCAG luminance ratios across light and dark themes for all new priority and source pill badges (`5.23:1`–`7.50:1`, above `4.5:1` AA threshold).
 
-### 4. Baseline Round 2 Live Gemini Evaluation (`tests/run.js`, 10 SYNTHETIC dev cases)
-Executed during Round 2 against deployed build `dc7bfbf` (with 12s timeout before Round 2's 18s upgrade; Round 3 live AI quota run awaits deployment push and user approval). **All 10 requests in `tests/requests.json` are SYNTHETIC dev cases, not real client requests:**
+### 4. Round 3 Live-AI vs Rules Check (4 SYNTHETIC Development Checks)
+Executed on `https://briefready-orpin-mu.vercel.app/api/analyze` (`2183fc1`, spaced `14000 ms` apart). **All 4 cases are SYNTHETIC development checks — NOT real requests and NOT the Improvement 3 evaluation:**
+
+| Case (SYNTHETIC dev check) | Live Mode | AI Time | Contradictions (AI vs Rules @ check -> Post-Fix Rules) | Promoted from Reply (AI vs Rules -> Post-Fix) | False Contradictions | Failed AI Quotes |
+| --- | --- | --- | --- | --- | --- | --- |
+| `synth-01`: Portfolio + conflict reply (`SAMPLES.s2`) | `ai` | `7062 ms` | `2` vs `2` -> `2` (photos + deadline) | `2` vs `2` -> `2` | `0` | `0` |
+| `synth-02`: E-commerce update phrasing (`from Rs. 45,000 to Rs. 30,000`, `instead of`, `now`) | `ai` | `8543 ms` | `3` vs `2` *(rules missed budget)* -> `3` | `1` vs `2` -> `1` | `0` | `0` |
+| `synth-03`: Restaurant app + non-conflicting reply (`SAMPLES.s1`) | `ai` | `7691 ms` | `0` vs `0` -> `0` | `6` vs `6` -> `6` | `0` | `0` |
+| `synth-04`: First-person nutrition site + copy timing + non-conflicting reply | `ai` | `7708 ms` | `0` vs `0` -> `0` | `4` vs `3` *(rules missed `write and share`)* -> `4` | `0` | `0` |
+
+- **Gaps found and fixed (`972856a`, `434efc6`, `9ad71c9`):**
+  1. On `synth-02`, rules mode initially missed the `Budget` conflict because `Rs. 45,000` contained `.` which broke `[^.;!?]` in `extractReplyTargetView`. Allowing `.` inside `from ... to` raised rules mode to `3/3` contradictions matching AI mode.
+  2. On `synth-04`, rules mode initially missed `"I will write and share the text copy"` and merged `"2 rounds of revisions and WhatsApp booking alerts"` into one clause; fixed `ASSET_DELIVERY_RE` and `splitReplyClauses`.
+  3. On `synth-01` and `synth-02`, AI output omitted the main project type on `synth-01` / used `"boutique store"` on `synth-02` and paraphrased a contact form as `"email notifications"` (triggering `"Automated reminder / notification integration"`) while writing `"Hosting: Vercel"`; updated `DRAFT_BRIEF_FIELDS`, `CONFIRMED_DELIV`, and `SYSTEM_INSTRUCTION` without modifying `findVerifiedQuote` or verifier rejection thresholds.
+
+### 5. Baseline Round 2 Live Gemini Evaluation (`tests/run.js`, 10 SYNTHETIC dev cases)
+Executed during Round 2 against deployed build `dc7bfbf` (with 12s timeout before Round 2's 18s upgrade). **All 10 requests in `tests/requests.json` are SYNTHETIC dev cases, not real client requests:**
 - `7 / 10` ran in AI mode (`3210`–`5208 ms`, avg `4157 ms`); `3 / 10` (`req-05`, `req-06`, `req-09`) hit the earlier `12s` timeout and fell back gracefully to `public/engine.js`; **`0` failed quotes** across all 10 cases. *(No accuracy `%` is claimed from synthetic cases without ground-truth labels.)*
 
 ---
@@ -195,7 +211,7 @@ Source: [`survey-evidence.md`](survey-evidence.md) *(Round 2 anonymous 5-respond
 ## Known Limitations
 
 - **Real labelled evaluation set pending team input:** `tests/score-real.js` and `tests/real-requests.json` are implemented and verified with fixtures, but real anonymised labelled client requests remain `[TODO]`. No accuracy percentage is fabricated or claimed.
-- **Round 3 live Gemini run pending push & user quota confirmation:** Round 3 AI functionality is verified locally via mocked Gemini payloads; live end-to-end Gemini latency/quality runs on Round 3 await pushing to Vercel and running `tests/run.js` / `tests/score-real.js` with Gemini quota approval.
+- **Round 3 live-AI check covered 4 SYNTHETIC dev cases (`2183fc1`), with follow-up prompt/rules fixes awaiting final push:** All 4 synthetic dev cases ran cleanly in `ai` mode (`7062–8543 ms`, `0` failed quotes); follow-up prompt guidance (`api/analyze.js`) and rules parity fixes (`public/engine.js`) are verified locally (`24/24` tests) and held on local `main` until push confirmation.
 - **Rule-engine English & regex heuristics:** Fallback mode handles English scoping cues deterministically; non-English requests safely produce general `Missing` questions without false confirmations, while deeper semantic understanding relies on AI mode.
 - **Gemini free-tier quota & cold-start limiter:** Free-tier `RPM`/`RPD` limits can trigger automatic fallback during spikes, and the in-memory `10`/min IP limiter resets across serverless instances.
 - **Conservative rule-based contradiction scope:** Rule-based contradiction detection flags explicit numeric, budget/price, date, and platform swaps conservatively to prevent false alerts; subtle semantic conflicts require AI mode or human review.
