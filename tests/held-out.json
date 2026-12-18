@@ -1,0 +1,59 @@
+{
+  "_note": "SYNTHETIC held-out checks created separately from the 4 earlier synthetic cases to evaluate generalization without further tuning. NEVER treat these as real client requests or Improvement 3 ground truth.",
+  "cases": [
+    {
+      "id": "ho-01",
+      "label": "SYNTHETIC held-out check: Management system with conflicting reply (staff count, budget, deadline)",
+      "tags": ["management_system", "reply_conflict"],
+      "expectedType": "management_system",
+      "expectedConflicts": 3,
+      "text": "We are building an internal attendance and payroll management system for our 35 staff members across 3 departments. Include manager approval roles and CSV export. Target deadline is 18 April with budget Rs. 90,000 fixed.",
+      "reply": "Actually expand to 50 staff members instead of 35, budget is now Rs. 75,000 max, and move delivery to 30 May. IT lead handles hosting on our internal server."
+    },
+    {
+      "id": "ho-02",
+      "label": "SYNTHETIC held-out check: Event portal with conflicting reply (from..to & change to) + vague asset timing",
+      "tags": ["event_portal", "reply_conflict"],
+      "expectedType": "event_portal",
+      "expectedConflicts": 2,
+      "text": "Planning a college tech fest event registration portal for 200 participants with QR tickets and instant email confirmations. Registration opens before 5 February, fee budget is $800.",
+      "reply": "Change capacity from 200 participants to 450 participants and change launch to 14 February. Sponsor logo files will be provided by the student organizers next week."
+    },
+    {
+      "id": "ho-03",
+      "label": "SYNTHETIC held-out check: Mobile app with non-conflicting reply + negation in reply",
+      "tags": ["mobile_app", "reply_non_conflict", "negation"],
+      "expectedType": "mobile_app",
+      "expectedConflicts": 0,
+      "text": "Looking to launch an iOS mobile app for daily habit tracking that works offline and sends gentle push notifications. Needs sleek interface and maybe some AI coaching later.",
+      "reply": "No Android version in phase 1, iOS only. Budget capped at Rs. 1,20,000 with launch on 22 April, 3 rounds of revisions, and App Store publishing under our company developer account."
+    },
+    {
+      "id": "ho-04",
+      "label": "SYNTHETIC held-out check: Onboarding portal single-turn with multi-item negation",
+      "tags": ["other", "negation", "no_reply"],
+      "expectedType": "other",
+      "expectedConflicts": 0,
+      "text": "Need a custom client onboarding checklist portal for our tax firm. We do not need any online payments, subscriptions, or automated SMS alerts. Must launch before 28 March with clean document uploads and PDF summary export.",
+      "reply": ""
+    },
+    {
+      "id": "ho-05",
+      "label": "SYNTHETIC held-out check: First-person minimalist website with non-conflicting reply",
+      "tags": ["website_portfolio", "first_person", "reply_non_conflict"],
+      "expectedType": "website_portfolio",
+      "expectedConflicts": 0,
+      "text": "I want a minimalist personal website for my architecture practice showcasing 12 residential projects and a downloadable CV. I’ll deliver all project drawings in a Google Drive folder soon.",
+      "reply": "Fixed fee is Rs. 32,000, go live on 10 March, hosted on my Cloudflare Pages setup. Include 2 rounds of revisions."
+    },
+    {
+      "id": "ho-06",
+      "label": "SYNTHETIC held-out check: B2B e-commerce store with hedged scope, same-price confirmation, and reply negation",
+      "tags": ["ecommerce", "reply_non_conflict", "negation", "hedged"],
+      "expectedType": "ecommerce",
+      "expectedConflicts": 0,
+      "text": "We need a wholesale B2B online store where shops reorder snacks in bulk using UPI or invoice checkout. Maybe start with 6 product categories and 1500 retail buyers, rough budget around Rs. 65,000, target launch next month.",
+      "reply": "Confirmed budget is Rs. 65,000 fixed and launch deadline is 15 April. Please do not include subscription billing. Wholesale team supplies SKU sheet by email."
+    }
+  ]
+}
