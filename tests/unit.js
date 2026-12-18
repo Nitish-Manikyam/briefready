@@ -1738,6 +1738,52 @@ async function main() {
         else process.env.GEMINI_API_KEY = prevKey;
       }
     });
+
+    await test("Tuned Step 2 rules fixes: negated project-type exclusion, <verb> <noun> from X to Y updates, and passive copy/PDFs supply", () => {
+      // (a) Negated mentions must not count toward project-type scores
+      assert.strictEqual(
+        detectProjectType("I’m opening an online store for my bakery with Razorpay checkout. No mobile app needed and no subscription plans."),
+        "ecommerce",
+        "Negated 'No mobile app needed' must not tie ecommerce into 'other'"
+      );
+      assert.strictEqual(
+        detectProjectType("Custom vendor portal with no admin login and no mobile app or dashboard."),
+        "other",
+        "Negated login/mobile app/dashboard mentions must not inflate scores"
+      );
+      assert.strictEqual(
+        detectProjectType("Need a 4-page company website. Do not include an e-commerce store or mobile app."),
+        "website_portfolio"
+      );
+
+      // (b) Numeric updates in the form "<verb> <noun> from X to Y"
+      const zonesOut = recheckWithReply(
+        "Build a dispatch portal covering 3 delivery zones with live order tracking.",
+        "Increase delivery zones from 3 to 8 and set launch on 10 June."
+      );
+      assert(
+        zonesOut.contradictions.some(c => /delivery zones/i.test(c.topic) && c.originalQuote.includes("3 delivery zones") && c.replyQuote.includes("from 3 to 8")),
+        "Must flag contradiction for '<verb> <noun> from X to Y'"
+      );
+      const resolvedZones = resolveContradiction(zonesOut, zonesOut.contradictions[0].id, "reply", "Build a dispatch portal covering 3 delivery zones with live order tracking.");
+      const zonesBrief = Object.fromEntries(buildDraftBrief(resolvedZones.confirmed).map(f => [f.label, f.value]));
+      assert(zonesBrief["Pages or scope"].includes("8 delivery zones"), "Clean brief value should preserve updated noun ('8 delivery zones')");
+
+      // (c) Passive supply of content ("copy and PDFs will be supplied by ...")
+      const passiveCopyPdf = recheckWithReply(
+        "Need a company website for our clinic.",
+        "Lab brochure copy and price PDFs will be supplied by our clinic coordinator next Friday."
+      );
+      const supplyConf = passiveCopyPdf.confirmed.find(c => /clinic coordinator/i.test(c.quote));
+      assert(supplyConf && supplyConf.source === "reply", "Must promote passive 'copy and PDFs will be supplied by ...'");
+      assert(!/next Friday/i.test(supplyConf.quote), "Promoted passive supply quote must stop before trailing vague timing");
+      assert(
+        passiveCopyPdf.unclear.some(u => u.why === "Timing for asset delivery is not a date" && /next Friday/i.test(u.quote)),
+        "Trailing 'next Friday' must remain Unclear timing for asset delivery"
+      );
+      const pdfBrief = Object.fromEntries(buildDraftBrief(passiveCopyPdf.confirmed).map(f => [f.label, f.value]));
+      assert.strictEqual(pdfBrief["Content provided by"], "Our clinic coordinator (Lab brochure copy and price PDFs)");
+    });
   } finally {
     await new Promise(resolve => server.close(resolve));
   }

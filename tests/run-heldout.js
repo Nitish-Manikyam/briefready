@@ -48,7 +48,7 @@ async function main() {
   const raw = JSON.parse(fs.readFileSync(path.join(__dirname, "held-out.json"), "utf8"));
   const cases = Array.isArray(raw.cases) ? raw.cases : [];
 
-  console.log(`=== SYNTHETIC HELD-OUT CHECKS (${cases.length} cases, ${opts.withAi ? `rules + live AI @ ${opts.baseUrl}` : "rules mode only — untuned"}) ===`);
+  console.log(`=== SYNTHETIC REGRESSION CHECKS (${cases.length} cases, ${opts.withAi ? `rules + live AI @ ${opts.baseUrl}` : "rules mode only — post-tuning check, not clean held-out"}) ===`);
 
   for (let i = 0; i < cases.length; i++) {
     const c = cases[i];

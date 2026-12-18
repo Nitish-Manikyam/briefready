@@ -52,8 +52,15 @@
     return fallback;
   }
 
+  function stripNegatedClauses(str) {
+    const s = normalizeQuotesAscii(str);
+    return s
+      .replace(/\b(?:do\s+not|don't|does\s+not|doesn't|will\s+not|won't|cannot|can't|not\s+(?:looking\s+for|need(?:ed|ing)?|want(?:ed|ing)?))\b[^.!?;,\n]{0,65}?(?=(?:\s+(?:and\s+we|\band\b(?!\s+(?:no|not|without|don't|do\s+not))|but|while|whereas|however|just|only)\b|[.!?;,\n]|$))/gi, " ")
+      .replace(/\b(?:with\s+no|without(?:\s+any)?|no)\s+[a-z0-9][a-z0-9\s/-]{0,45}?(?=(?:\s+(?:needed|required|wanted|planned)\b|\s+(?:and|but|while|whereas|however|just|only)\b|[.!?;,\n]|$))(?:\s+(?:needed|required|wanted|planned))?/gi, " ");
+  }
+
   function detectProjectType(text) {
-    const input = String(text || "");
+    const input = stripNegatedClauses(text);
     if (!input.trim()) return "other";
 
     const scores = {
@@ -145,17 +152,47 @@
       .trim();
   }
 
-  const ASSET_NOUN_ALT = "(?:text\\s+copy|product\\s+photos?|menu\\s+photos?|brand\\s+guidelines?|guidelines?|sku\\s+sheets?|spreadsheets?|csv\\s+files?|csvs?|documents?|docs?|drawings?|photos?|images?|pictures?|videos?|branding|logo\\s+files?|logos?|content|copy|assets?|files?|media|materials?|text(?!\\s+(?:messages?|alerts?|notifications?)))";
+  const ASSET_NOUN_ALT = "(?:text\\s+copy|product\\s+photos?|menu\\s+photos?|brand\\s+guidelines?|guidelines?|sku\\s+sheets?|spreadsheets?|csv\\s+files?|csvs?|pdf\\s+files?|pdfs?|brochures?|catalog(?:ue)?s?|slides?|decks?|mockups?|wireframes?|icons?|fonts?|documents?|docs?|drawings?|photos?|images?|pictures?|videos?|branding|logo\\s+files?|logos?|content|copy|assets?|files?|media|materials?|text(?!\\s+(?:messages?|alerts?|notifications?)))";
   const ASSET_TIMING_RE = new RegExp(
     `\\b(?:send|sent|provide|provided|supply|supplied|upload|uploaded|share|shared|deliver|delivered|give|write|written|prepare|draft|shoot)(?:\\s+and\\s+(?:send|provide|share|upload|deliver))?\\b[^.?!]{0,55}\\b${ASSET_NOUN_ALT}\\b` +
     `|\\b${ASSET_NOUN_ALT}\\b[^.?!]{0,45}\\b(?:will\\s+be\\s+(?:sent|provided|supplied|shared|uploaded|delivered)|next\\s+week|next\\s+month|by\\s+\\w+|soon|later|tbd)\\b`,
     "i"
   );
   const ASSET_DELIVERY_RE = new RegExp(
-    `\\b((?:the\\s+)?(?:(?:wholesale|marketing|design|ops|operations|student|organizer|client|internal)\\s+)?(?:client|clients|we|i|you|team|owner|organizers?|they|vendor|agency|staff|manager)(?:'ll|\\s+(?:will|can|shall|am\\s+going\\s+to|are\\s+going\\s+to))?\\s+(?:send|provide|provides|supply|supplies|upload|uploads|share|shares|deliver|delivers|give|gives|write|writes|prepare|prepares|draft|drafts|shoot|shoots)(?:\\s+and\\s+(?:send|provide|share|upload|deliver))?\\s+(?:the\\s+|our\\s+|all\\s+(?:the\\s+)?)?(?:[a-z]+\\s+){0,2}${ASSET_NOUN_ALT}(?:\\s+(?:in|via|on|by|through)\\s+(?:a\\s+|an\\s+|our\\s+|my\\s+)?(?:google\\s+drive(?:\\s+folder)?|dropbox|email|zip|folder))?)` +
-    `|\\b((?:(?:all\\s+|the\\s+|our\\s+|project\\s+|sponsor\\s+|product\\s+|menu\\s+|brand\\s+|company\\s+|existing\\s+){0,2}${ASSET_NOUN_ALT}(?:(?:\\s+and|,\\s*(?:and\\s+)?)\\s*(?:all\\s+|the\\s+|our\\s+)?${ASSET_NOUN_ALT})*|hosting|domain|deployment|setup|maintenance|support)\\s+(?:will\\s+be|shall\\s+be|can\\s+be|are|is)?\\s*(?:provided|supplied|delivered|sent|shared|uploaded|written|prepared|handled|managed|hosted|maintained|owned|approved)\\s+by\\s+(?:the\\s+|our\\s+|your\\s+|their\\s+|my\\s+)?[a-z0-9][a-z0-9&'-]{1,22}(?:\\s+[a-z0-9&'-]{1,20}){0,3}?(?=\\s+(?:next\\s+\\w+|this\\s+\\w+|tomorrow|soon|later|asap|before\\b|after\\b|until\\b|by\\b|on\\b|in\\b|via\\b|through\\b|instead\\b|rather\\b)|[,.;!?]|$))`,
+    `\\b((?:the\\s+)?(?:(?:wholesale|marketing|design|ops|operations|student|organizer|client|internal)\\s+)?(?:client|clients|we|i|you|team|owner|organizers?|they|vendor|agency|staff|manager)(?:'ll|\\s+(?:will|can|shall|am\\s+going\\s+to|are\\s+going\\s+to))?\\s+(?:send|provide|provides|supply|supplies|upload|uploads|share|shares|deliver|delivers|give|gives|write|writes|prepare|prepares|draft|drafts|shoot|shoots)(?:\\s+and\\s+(?:send|provide|share|upload|deliver))?\\s+(?:the\\s+|our\\s+|all\\s+(?:the\\s+)?)?(?:[a-z]+\\s+){0,2}${ASSET_NOUN_ALT}(?:\\s+(?:in|via|on|by|through)\\s+(?:a\\s+|an\\s+|our\\s+|my\\s+)?(?:google\\s+drive(?:\\s+folder)?|dropbox|email|zip|folder))?)`,
     "i"
   );
+  const PASSIVE_RESP_RE = /\b(?:will\s+be|shall\s+be|can\s+be|to\s+be|are|is)?\s*(?:provided|supplied|delivered|sent|shared|uploaded|written|prepared|handled|managed|hosted|maintained|owned|approved)\s+by\s+(?:the\s+|our\s+|your\s+|their\s+|my\s+)?[a-z0-9][a-z0-9&'.-]*(?:\s+[a-z0-9][a-z0-9&'.-]*){0,3}?(?=\s+(?:next\s+\w+|this\s+\w+|tomorrow|soon|later|asap|before\b|after\b|until\b|by\b|on\b|in\b|via\b|through\b|instead\b|rather\b|with\b|and\s+(?:the|we|i|you|they|our)\b)|[,.;!?]|$)/i;
+  const PASSIVE_SUBJECT_RE = new RegExp(`\\b(?:${ASSET_NOUN_ALT}|hosting|domain|deployment|setup|maintenance|support|approvals?)\\b`, "i");
+
+  function extractAssetDeliveryClause(rawSentence, normSentence) {
+    const activeM = ASSET_DELIVERY_RE.exec(normSentence);
+    if (activeM && activeM[1]) {
+      const startOff = activeM.index + activeM[0].indexOf(activeM[1]);
+      return rawSentence.slice(startOff, startOff + activeM[1].length).trim();
+    }
+    const passiveM = PASSIVE_RESP_RE.exec(normSentence);
+    if (passiveM) {
+      const endIdx = passiveM.index + passiveM[0].length;
+      const before = normSentence.slice(0, passiveM.index);
+      let startOff = 0;
+      const sepRe = /[,;]\s+/g;
+      let sm;
+      while ((sm = sepRe.exec(before)) !== null) {
+        if (REQV.test(before.slice(0, sm.index))) {
+          startOff = sm.index + sm[0].length;
+        }
+      }
+      if (/^and\s+/i.test(before.slice(startOff))) {
+        startOff += before.slice(startOff).match(/^and\s+/i)[0].length;
+      }
+      const subjectNorm = normSentence.slice(startOff, passiveM.index).trim();
+      if (subjectNorm && !NEGATION_RE.test(subjectNorm) && !HEDGED.test(subjectNorm) && PASSIVE_SUBJECT_RE.test(subjectNorm)) {
+        return rawSentence.slice(startOff, endIdx).trim();
+      }
+    }
+    return "";
+  }
 
   function isFirstPersonRequester(text) {
     const clean = stripHtmlTags(text);
@@ -431,7 +468,12 @@
       key: "pagesOrScope",
       label: "Pages or scope",
       splitClauses: true,
-      re: /(\b\d+[- ]pages?\b|\bpages?\b|\b(home|about|services?|pricing|faq|blog|menu|catalogue|catalog|profile|admin\s?panel|screens?|views?|modules?|sections?)\b|\bcontact(?!\s+form)\b|\b(?:for\s+)?\d+\s+(?:users?|students?|doctors?|photos?|images?|pictures?|products?|reps?|events?)\b|\bat\s+least\s+\d+\b|\bacross\s+\d+\b)/i
+      re: /(\b\d+[- ]pages?\b|\bpages?\b|\b(home|about|services?|pricing|faq|blog|menu|catalogue|catalog|profile|admin\s?panel|screens?|views?|modules?|sections?)\b|\bcontact(?!\s+form)\b|\bat\s+least\s+\d+\b|\bacross\s+\d+\b|\b\d+(?:,\d{3})*\s+[a-z][a-z-]{2,20}\b)/i,
+      guard: haystack => {
+        const coreScopeRe = /\b\d+[- ]pages?\b|\bpages?\b|\b(home|about|services?|pricing|faq|blog|menu|catalogue|catalog|profile|admin\s?panel|screens?|views?|modules?|sections?)\b|\bcontact(?!\s+form)\b|\bat\s+least\s+\d+\b|\bacross\s+\d+\b/i;
+        if (coreScopeRe.test(haystack)) return true;
+        return extractUnitCounts(haystack).some(u => u.unit !== "revision" && u.unit !== "round" && u.headUnit !== "revision");
+      }
     },
     {
       key: "keyFeatures",
@@ -454,7 +496,7 @@
       key: "responsibilities",
       label: "Responsibilities",
       splitClauses: true,
-      re: /\b((?:the\s+)?(?:(?:store|restaurant|business|wholesale|marketing|operations|student|client)\s+)?(?:client|we|i|you|team|agency|owner|organizers?|they|vendor|developer|designer|dr\.?\s+\w+|manager)(?:'ll|’ll|\s+(?:will|must|can|shall|is|are))?\s+(?:responsible\s+for|(?:provide|provides|send|sends|supply|supplies|upload|uploads|write|writes|deliver|delivers|share|shares|handles?|owns?|gives?\s+(?:final\s+)?approval|approves?|manages?|hosts?|maintains?|sets?\s+up)(?:\s+and\s+(?:send|share|upload|provide|deliver))?)|(?:provided|supplied|delivered|shared|handled|managed|hosted|approved|owned|written|uploaded)\s+by\b|\bclient\s*\([^)]*(?:logo|content|copy|text|photos?|images?|videos?|branding|assets?|media|drawings?|documents?|spreadsheets?|sku\s+sheets?|guidelines?)|final\s+approval)\b/i
+      re: /\b((?:the\s+)?(?:(?:store|restaurant|business|wholesale|marketing|operations|student|clinic|client)\s+)?(?:client|we|i|you|team|agency|owner|organizers?|coordinator|they|vendor|developer|designer|dr\.?\s+\w+|manager)(?:'ll|’ll|\s+(?:will|must|can|shall|is|are))?\s+(?:responsible\s+for|(?:provide|provides|send|sends|supply|supplies|upload|uploads|write|writes|deliver|delivers|share|shares|handles?|owns?|gives?\s+(?:final\s+)?approval|approves?|manages?|hosts?|maintains?|sets?\s+up)(?:\s+and\s+(?:send|share|upload|provide|deliver))?)|(?:provided|supplied|delivered|shared|handled|managed|hosted|approved|owned|written|uploaded)\s+by\b|\bclient\s*\([^)]*(?:logo|content|copy|text|photos?|images?|videos?|branding|assets?|media|drawings?|documents?|spreadsheets?|sku\s+sheets?|guidelines?|pdfs?|brochures?)|final\s+approval)\b/i
     },
     {
       key: "deadline",
@@ -539,6 +581,7 @@
       s = s
         .replace(/^(?:actually,?\s+|also,?\s+|now,?\s+|just\s+|please\s+)/i, "")
         .replace(/^(?:(?:it|the\s+(?:site|website|app))\s+)?(?:must|should|will|needs?\s+to)\s+(?:have|include|contain)\s+(?:a|an)?\s*/i, "")
+        .replace(/^(?:change|update|increase|reduce|expand|move|bump|upgrade)\s+([a-z][a-z\s-]{1,28}?)\s+from\s+[^.;!]+?\s+to\s+(\d+(?:,\d+)*)$/i, "$2 $1")
         .replace(/^(?:change|update|increase|reduce|expand|move|bump|upgrade)\s+(?:[a-z]+\s+){0,2}?(?:from\s+[^.;!]+?\s+)?to\s+/i, "")
         .replace(/^(?:include|have|make\s+(?:it|them)|change\s+(?:it\s+)?to|update\s+(?:it\s+)?to|set\s+(?:it\s+)?to)\s+/i, "")
         .replace(/^(?:an?\s+)(?=(?:about|home|contact|services?|faq|menu|portfolio|gallery)\b)/i, "")
@@ -606,7 +649,7 @@
         return `Client (${asset})`;
       }
       const sNorm = normalizeQuotesAscii(s);
-      const passiveM = sNorm.match(/^(.+?)\s+(?:will\s+be|shall\s+be|can\s+be|are|is)?\s*(?:provided|supplied|delivered|sent|shared|uploaded|written|prepared|handled)\s+by\s+(?:the\s+)?(.+?)(?:\s+(?:in|via|by|on)\s+(?:email|google\s+drive|drive).*)?\.?$/i);
+      const passiveM = sNorm.match(/^(.+?)\s+(?:will\s+be|shall\s+be|can\s+be|to\s+be|are|is)?\s*(?:provided|supplied|delivered|sent|shared|uploaded|written|prepared|handled)\s+by\s+(?:the\s+)?(.+?)(?:\s+(?:in|via|by|on|before|after|until)\s+.+)?\.?$/i);
       if (passiveM) {
         const asset = passiveM[1].replace(/^(?:all|the|our)\s+/i, "").trim();
         const actorRaw = passiveM[2].trim();
@@ -1054,14 +1097,9 @@
 
         // Preserve concrete responsibility even when timing in the same sentence is vague (e.g. "I will send the photos next week.")
         if (!HEDGED.test(sNorm) && !NEGATION_RE.test(sNorm)) {
-          const assetM = ASSET_DELIVERY_RE.exec(sNorm);
-          const matchedPhrase = assetM ? (assetM[1] || assetM[2]) : "";
-          if (assetM && matchedPhrase) {
-            const startOff = assetM.index + assetM[0].indexOf(matchedPhrase);
-            const rawClause = s.slice(startOff, startOff + matchedPhrase.length).trim();
-            if (rawClause && isVerbatimIn(rawClause, input)) {
-              pushConfirmed({ text: formatAssetConfirmedText(rawClause), quote: rawClause });
-            }
+          const rawClause = extractAssetDeliveryClause(s, sNorm);
+          if (rawClause && isVerbatimIn(rawClause, input)) {
+            pushConfirmed({ text: formatAssetConfirmedText(rawClause), quote: rawClause });
           }
         }
       }
@@ -1254,7 +1292,9 @@
     "the", "a", "an", "this", "that", "these", "those", "all", "both", "each", "every", "some", "any", "no", "not",
     "only", "just", "more", "less", "extra", "total", "max", "maximum", "min", "minimum", "fixed", "approx", "approximately",
     "about", "around", "roughly", "up", "down", "plus", "minus", "off", "phase", "step", "tier", "stage", "version",
-    "please", "thanks", "thank", "kindly", "already", "too", "static", "html", "site", "website", "web", "app", "portal", "system"
+    "please", "thanks", "thank", "kindly", "already", "too", "static", "html", "site", "website", "web", "app", "portal", "system",
+    "need", "needs", "want", "wants", "include", "includes", "cover", "covers", "support", "supports", "shift", "raise", "drop",
+    "bring", "cut", "lower", "capacity", "number", "count"
   ]);
   const ORDINAL_PREFIX_RE = /\b(?:phase|step|stage|tier|version|ver|part|section|level|priority|round|no|number)\s*$/i;
 
@@ -1326,15 +1366,28 @@
       addUnit(w2Ok ? [w1, w2] : [w1], val, roundRev ? "revision" : null);
     }
 
-    const re2 = /\b([a-z][a-z-]{1,22})\b[^.!?;]{0,24}?\b(?:to|now|=|be|:)\s*(\d{1,6}(?:,\d{3})*)\b/gi;
-    while ((m = re2.exec(s)) !== null) {
-      const w1 = m[1].toLowerCase();
-      if (SCOPE_STOP_WORDS.has(w1) || /(?:ly|ed|ing)$/.test(w1)) continue;
+    const pivotRe = /\b(?:is\s+now|now\s+at|up\s+to|down\s+to|to|now|=|be|:)\s*(\d{1,6}(?:,\d{3})*)\b/gi;
+    while ((m = pivotRe.exec(s)) !== null) {
       const afterMatch = s.slice(m.index + m[0].length);
+      if (/^(?:\.\d|%|\/|:)/.test(afterMatch)) continue;
       if (/^\s*(?:jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|sept|september|oct|october|nov|november|dec|december|am|pm|k|%|\/)/i.test(afterMatch)) continue;
-      const val = Number(m[2].replace(/,/g, ""));
+      const val = Number(m[1].replace(/,/g, ""));
       if (!Number.isFinite(val) || (val >= 1900 && val <= 2100)) continue;
-      addUnit([w1], val);
+
+      const clauseBefore = s.slice(0, m.index).split(/[,.;!?]|\bfrom\b|\band\b/i).pop() || "";
+      const tokens = clauseBefore.trim().match(/[a-z][a-z-]{1,22}/gi) || [];
+      const trailingNouns = [];
+      for (let i = tokens.length - 1; i >= 0 && trailingNouns.length < 2; i--) {
+        const low = tokens[i].toLowerCase();
+        if (SCOPE_STOP_WORDS.has(low) || /(?:ly|ed|ing)$/.test(low)) {
+          if (trailingNouns.length > 0) break;
+          continue;
+        }
+        trailingNouns.unshift(low);
+      }
+      if (trailingNouns.length > 0) {
+        addUnit(trailingNouns, val);
+      }
     }
     return out;
   }
@@ -1526,20 +1579,15 @@
       }
 
       if (!HEDGED.test(sNorm) && !NEGATION_RE.test(sNorm)) {
-        const assetM = ASSET_DELIVERY_RE.exec(sNorm);
-        const matchedPhrase = assetM ? (assetM[1] || assetM[2]) : "";
-        if (assetM && matchedPhrase) {
-          const startOff = assetM.index + assetM[0].indexOf(matchedPhrase);
-          const rawClause = s.slice(startOff, startOff + matchedPhrase.length).trim();
-          if (rawClause && isVerbatimIn(rawClause, reply)) {
-            const alreadyCovered = replyConfirmedRaw.some(rc => rc.quote.includes(rawClause));
-            if (!alreadyCovered) {
-              replyConfirmedRaw.push({
-                text: formatAssetConfirmedText(rawClause),
-                quote: rawClause,
-                source: "reply"
-              });
-            }
+        const rawClause = extractAssetDeliveryClause(s, sNorm);
+        if (rawClause && isVerbatimIn(rawClause, reply)) {
+          const alreadyCovered = replyConfirmedRaw.some(rc => rc.quote.includes(rawClause));
+          if (!alreadyCovered) {
+            replyConfirmedRaw.push({
+              text: formatAssetConfirmedText(rawClause),
+              quote: rawClause,
+              source: "reply"
+            });
           }
         }
       }
@@ -1560,7 +1608,9 @@
       if (!seenConf.has(k)) {
         seenConf.add(k);
         confirmed.push(item);
+        return true;
       }
+      return false;
     };
 
     for (const oEntry of origConflictEntries) {
@@ -1572,8 +1622,9 @@
     for (const rEntry of replyConflictEntries) {
       if (!conflictReplyQuotes.has(rEntry.quote)) {
         const promoted = { text: rEntry.text, quote: rEntry.quote, source: "reply" };
-        pushConf(promoted);
-        promotedFromReply.push(promoted);
+        if (pushConf(promoted)) {
+          promotedFromReply.push(promoted);
+        }
       }
     }
 

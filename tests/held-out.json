@@ -1,5 +1,5 @@
 {
-  "note": "SYNTHETIC held-out development checks (4 new unseen cases created AFTER all Round 3 rule tuning — NOT real client requests or survey data).",
+  "note": "SYNTHETIC development/regression checks (initially created and run untuned on 2ef9dd3; after inspecting gaps, general rule fixes were tuned against their patterns so post-tuning runs are regression checks rather than clean held-out scores — NOT real client requests or survey data).",
   "cases": [
     {
       "id": "ho2-01",
