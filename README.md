@@ -47,6 +47,9 @@ BriefReady turns a raw, ambiguous client message into an editable **Draft brief*
 │   ├── requests.json       # 10 SYNTHETIC dev test cases (NOT real client requests or survey data)
 │   ├── tuning-6.json       # 6 SYNTHETIC tuning cases (converted from earlier held-out set after live AI & rules inspection)
 │   ├── held-out.json       # 4 SYNTHETIC regression checks (tested untuned on 2ef9dd3, then used for Step 2 tuning; NOT clean held-out/real data)
+│   ├── synthetic-eval-source.md       # 8 SYNTHETIC English evaluation request texts written by the team
+│   ├── synthetic-eval-labels-draft.json # Drafted expected labels for the 8 SYNTHETIC evaluation requests (AI-drafted, team-reviewed)
+│   ├── synthetic-eval-requests.json   # Merged 8 SYNTHETIC evaluation requests (synth-eval-01..08; tuning 01..05, held-out 06..08)
 │   ├── real-requests.json  # [TODO] Real anonymised labelled evaluation corpus template + labelling instructions
 │   ├── run.js              # Live/local batch runner (rules vs AI quote check & latency comparison)
 │   ├── run-heldout.js      # Regression runner (`node tests/run-heldout.js` runs rules mode cleanly with 0 AI calls)
@@ -138,7 +141,7 @@ node tests/score-real.js
 
 - `npm test` (`node tests/unit.js`) runs **27 automated unit and HTTP integration checks** (rule engine, Confirmed-only brief/checklist, responsibilities, project types + priorities, client reply re-check + contradictions, single-call reply check, `12s / 25s / 27s` timeout margins & fallback, `vercel.json` `maxDuration: 30`, single transient network-error retry within `25s`, generalized unit-noun conflict matching & `<verb> <noun> from X to Y` updates, negated project-type exclusions, passive responsibilities/curly apostrophes/copy+PDFs supply, ambiguous type fallback, reply preservation across type switches, Step 3 portfolio + conflict regression, validation + HTTP `413` + rate limits + fallback reason codes, gated `/health?probe=ai`, mocked Gemini responses & dual-model fallback, emoji/Devanagari/long-line/burst resilience, and Improvement 3 harness tests).
 - `npm run heldout` (`node tests/run-heldout.js`) runs rules mode on the 4 SYNTHETIC regression checks (`tests/held-out.json`). These 4 cases were tested untuned on `2ef9dd3` first and then tuned against in Step 2 (`8b8b1a2`), so post-tuning runs verify regression fixes rather than clean held-out accuracy. Earlier `ho-01`–`ho-06` cases live in `tests/tuning-6.json`.
-- `npm run score:real` (`node tests/score-real.js`) runs the Improvement 3 evaluation harness against `tests/real-requests.json` (skips `[TODO]` template items and refuses to report fabricated metrics until real labelled requests are supplied).
+- `npm run score:real` (`node tests/score-real.js`) runs the Improvement 3 evaluation harness against `tests/real-requests.json` (skips `[TODO]` template items and refuses to report fabricated metrics until real labelled requests are supplied). Use `--file=tests/synthetic-eval-requests.json` (optionally `--ids=...`) to score the 8 SYNTHETIC English team-written evaluation requests (`synth-eval-01`..`synth-eval-08`).
 - `npm run eval -- http://localhost:3000 --delay=13500` (`node tests/run.js`) runs the batch rules-vs-AI comparison against the **10 SYNTHETIC dev cases** in `tests/requests.json` (wait `>= 13500 ms` between requests for Gemini free-tier RPM limits).
 
 ### How to Fill Real Requests by Hand (Improvement 3)

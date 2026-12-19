@@ -1,4 +1,6 @@
-# Collected request dataset (regional-language speakers, AI-translated into English)
+# Synthetic English evaluation request dataset
+
+> SYNTHETIC English evaluation requests written by the team; expected labels drafted by an AI assistant and reviewed by the four team members (two entries each); not real client requests; no external contributors or consent records.
 
 ### Request 1 – Small Business Website
 

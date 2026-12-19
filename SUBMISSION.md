@@ -30,7 +30,7 @@
     1. [`tests/score-real.js`](tests/score-real.js) and [`tests/real-requests.json`](tests/real-requests.json) define a human-labelled anonymised schema and score confirmed grounding, vague false confirmations, and gap recall in AI and rules modes.
     2. Strict anti-fabrication guards (`isTodoEntry`) skip `[TODO]` template items so no synthetic case or placeholder can pose as real evaluation data.
     3. **Status:** Evaluation harness complete and unit-tested; real anonymised labelled client requests remain `[TODO]` (`node tests/score-real.js` reports `0` real-request metrics until data is added).
-- **Key Limitation:** All evaluations so far ran on **SYNTHETIC** requests (`10` dev cases, `6` tuning cases in `tests/tuning-6.json`, `4` tuned regression checks in `tests/held-out.json`, and `3` live sanity checks on `c54057f`) — real anonymised client requests (`tests/real-requests.json`) are still `[TODO]`, so no real-world accuracy percentage is claimed yet, and heavy AI request bursts remain subject to Gemini free-tier limits (covered by automatic rule fallback).
+- **Key Limitation:** All evaluations so far ran on **SYNTHETIC** requests (`10` dev cases, `6` tuning cases in `tests/tuning-6.json`, `4` tuned regression checks in `tests/held-out.json`, `3` live sanity checks on `c54057f`, and the `8` SYNTHETIC English team-written evaluation requests in `tests/synthetic-eval-requests.json`) — real anonymised client requests (`tests/real-requests.json`) remain `[TODO]` (real requests collected: `0`), so no real-world accuracy percentage is claimed yet, and heavy AI request bursts remain subject to Gemini free-tier limits (covered by automatic rule fallback).
 
 ---
 

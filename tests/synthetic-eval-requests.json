@@ -1,24 +1,25 @@
 {
-  "_note": "Collected request dataset (8 entries collected from regional-language speakers and AI-translated into English; expected labels drafted by an AI assistant before viewing tool output; team review [TODO: confirm]). NOT synthetic and NOT replacing tests/real-requests.json [TODO].",
+  "_note": "SYNTHETIC English evaluation requests written by the team; expected labels drafted by an AI assistant and reviewed by the four team members (two entries each); not real client requests; no external contributors or consent records.",
   "_split": {
     "tuningSet": [
-      "collected-01",
-      "collected-02",
-      "collected-03",
-      "collected-04",
-      "collected-05"
+      "synth-eval-01",
+      "synth-eval-02",
+      "synth-eval-03",
+      "synth-eval-04",
+      "synth-eval-05"
     ],
     "heldOutSet": [
-      "collected-06",
-      "collected-07",
-      "collected-08"
-    ]
+      "synth-eval-06",
+      "synth-eval-07",
+      "synth-eval-08"
+    ],
+    "note": "Tune only on synth-eval-01..05; keep synth-eval-06..08 held out until after tuning."
   },
   "requests": [
     {
-      "id": "collected-01",
+      "id": "synth-eval-01",
       "label": "Small clothing business website",
-      "source": "Collected from regional-language speakers; AI-translated into English; expected labels drafted by an AI assistant; team review: [TODO: confirm which entries were reviewed]",
+      "source": "SYNTHETIC English evaluation requests written by the team; expected labels drafted by an AI assistant and reviewed by the four team members (two entries each); not real client requests; no external contributors or consent records.",
       "projectType": "website_portfolio",
       "text": "Hi, I recently started a small clothing business and I'm looking to get a website developed. I want something modern and attractive, but not too complicated. Customers should be able to browse through the clothes and see their prices. It would be good if I could upload new products whenever I receive new stock. I also want a contact section where customers can reach me directly. I'm not sure whether I need a separate page for every category or if everything can be displayed together. The website should work properly on mobile phones because most of my customers use them. I would also like to include some photos of the products. I haven't decided on a particular colour combination yet. My budget is not fixed at the moment. Let me know what information you need from my side.",
       "expected": {
@@ -120,9 +121,9 @@
       }
     },
     {
-      "id": "collected-02",
+      "id": "synth-eval-02",
       "label": "College student management system",
-      "source": "Collected from regional-language speakers; AI-translated into English; expected labels drafted by an AI assistant; team review: [TODO: confirm which entries were reviewed]",
+      "source": "SYNTHETIC English evaluation requests written by the team; expected labels drafted by an AI assistant and reviewed by the four team members (two entries each); not real client requests; no external contributors or consent records.",
       "projectType": "management_system",
       "text": "We are a group of students working on a college project and need help developing a student management system. The main idea is to maintain student information digitally instead of using manual records. We want to include student registration, attendance tracking and marks management. There should be different access for students and administrators. Students should be able to check their attendance and academic details. The administrator should be able to add, update and remove student records. We are thinking about adding a login system as well. We haven't decided whether teachers should have separate accounts. The project needs to be demonstrated during our internal evaluation. We would prefer a simple interface that is easy to explain. We can discuss the remaining features once we know what is possible.",
       "expected": {
@@ -239,9 +240,9 @@
       }
     },
     {
-      "id": "collected-03",
+      "id": "synth-eval-03",
       "label": "Personal portfolio website",
-      "source": "Collected from regional-language speakers; AI-translated into English; expected labels drafted by an AI assistant; team review: [TODO: confirm which entries were reviewed]",
+      "source": "SYNTHETIC English evaluation requests written by the team; expected labels drafted by an AI assistant and reviewed by the four team members (two entries each); not real client requests; no external contributors or consent records.",
       "projectType": "website_portfolio",
       "text": "I'm looking for someone to build a portfolio website for me. I'm currently applying for software development internships and want a place to showcase my work. The website should contain my introduction, technical skills, projects and contact information. I would like the design to be clean and professional rather than too colourful. Each project should have a short description and preferably a link to GitHub. It would be nice to have a downloadable resume option. I also want the website to look good on both laptops and mobile devices. I haven't prepared all the content yet, but I can provide it gradually. I'm not sure if I need animations or any special effects. I would like the website to load quickly. Please suggest what else would make it useful for recruiters.",
       "expected": {
@@ -338,9 +339,9 @@
       }
     },
     {
-      "id": "collected-04",
+      "id": "synth-eval-04",
       "label": "Restaurant ordering website",
-      "source": "Collected from regional-language speakers; AI-translated into English; expected labels drafted by an AI assistant; team review: [TODO: confirm which entries were reviewed]",
+      "source": "SYNTHETIC English evaluation requests written by the team; expected labels drafted by an AI assistant and reviewed by the four team members (two entries each); not real client requests; no external contributors or consent records.",
       "projectType": "ecommerce",
       "text": "I own a small restaurant and want to start accepting orders through a website. Customers should be able to view the menu and select the food they want. I would like them to add multiple items to a cart before placing an order. It should also show the total price clearly. Online payment would be useful, but I'm open to starting with cash on delivery. I want to receive notifications whenever someone places an order. It would be helpful if I could update menu items and prices myself. We also need to display our restaurant address and contact number. I'm not sure whether delivery tracking is necessary for the first version. The website should be simple enough for customers of all age groups. I would like to understand the approximate development cost before proceeding.",
       "expected": {
@@ -461,9 +462,9 @@
       }
     },
     {
-      "id": "collected-05",
+      "id": "synth-eval-05",
       "label": "Social media management dashboard",
-      "source": "Collected from regional-language speakers; AI-translated into English; expected labels drafted by an AI assistant; team review: [TODO: confirm which entries were reviewed]",
+      "source": "SYNTHETIC English evaluation requests written by the team; expected labels drafted by an AI assistant and reviewed by the four team members (two entries each); not real client requests; no external contributors or consent records.",
       "projectType": "other",
       "text": "I run a small digital marketing agency and need a dashboard to manage our social media activities. Currently, we handle multiple clients and it becomes difficult to track everything. I want a single place where we can manage their content schedules. It would be useful to have a calendar showing upcoming posts. Our team should be able to add captions and upload images for each scheduled post. I also want to know which team member is responsible for a particular task. It would be great if clients could review the content before it gets published. I'm interested in analytics, but I don't know how much data can realistically be collected. We mainly work with Instagram and Facebook. I haven't decided whether automated posting should be included immediately. The dashboard should be accessible to multiple team members. Please suggest a practical first version instead of including too many features.",
       "expected": {
@@ -588,9 +589,9 @@
       }
     },
     {
-      "id": "collected-06",
+      "id": "synth-eval-06",
       "label": "Event registration platform",
-      "source": "Collected from regional-language speakers; AI-translated into English; expected labels drafted by an AI assistant; team review: [TODO: confirm which entries were reviewed]",
+      "source": "SYNTHETIC English evaluation requests written by the team; expected labels drafted by an AI assistant and reviewed by the four team members (two entries each); not real client requests; no external contributors or consent records.",
       "projectType": "event_portal",
       "text": "We are organising a technical event at our college and need a website for registrations. Students should be able to view the event details and register online. We have several events planned, including coding competitions and workshops. Each event should have its own registration information. We need to collect participant names, email addresses and college details. It would be useful to limit registrations once an event reaches its capacity. We also want an admin page to view the registered participants. A confirmation message should be displayed after registration. We might need downloadable participant lists in Excel format. I'm not sure whether email confirmation is necessary. The website should be ready before our event promotions begin. We expect students from other colleges to participate as well.",
       "expected": {
@@ -715,9 +716,9 @@
       }
     },
     {
-      "id": "collected-07",
+      "id": "synth-eval-07",
       "label": "Online learning platform",
-      "source": "Collected from regional-language speakers; AI-translated into English; expected labels drafted by an AI assistant; team review: [TODO: confirm which entries were reviewed]",
+      "source": "SYNTHETIC English evaluation requests written by the team; expected labels drafted by an AI assistant and reviewed by the four team members (two entries each); not real client requests; no external contributors or consent records.",
       "projectType": "other",
       "text": "I want to develop a basic online learning platform for students who want to learn programming. The platform should contain different courses arranged by topic and difficulty level. Students should be able to create accounts and track their learning progress. Each course should contain lessons and some practice questions. I would also like to include short quizzes after certain lessons. There should be an administrator who can add or edit course materials. I haven't decided whether video hosting should be integrated or whether we should use external video links. It would be useful to show students how much of a course they have completed. I may introduce paid courses in the future, but that is not required immediately. The interface should be beginner-friendly. I want to start with a working version and add advanced features later. Please let me know how you would approach this project.",
       "expected": {
@@ -835,9 +836,9 @@
       }
     },
     {
-      "id": "collected-08",
+      "id": "synth-eval-08",
       "label": "Inventory management application",
-      "source": "Collected from regional-language speakers; AI-translated into English; expected labels drafted by an AI assistant; team review: [TODO: confirm which entries were reviewed]",
+      "source": "SYNTHETIC English evaluation requests written by the team; expected labels drafted by an AI assistant and reviewed by the four team members (two entries each); not real client requests; no external contributors or consent records.",
       "projectType": "management_system",
       "text": "I manage a small wholesale shop and currently maintain most of my stock information in notebooks and spreadsheets. I want an application that makes inventory management easier. It should allow me to add new products and update their quantities. Whenever a sale happens, the available stock should be reduced. I would also like to see which products are running low. A search option would be helpful because we have many different products. I need to maintain basic supplier information as well. It would be useful to generate a report showing the current stock. I'm not sure whether billing should be included in the same application. Only a few employees will be using the system. I would prefer something simple that doesn't require technical knowledge to operate. It should also protect the records from accidental deletion. We can discuss additional features after seeing the initial version.",
       "expected": {

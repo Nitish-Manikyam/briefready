@@ -1,5 +1,5 @@
 {
-  "_note": "Expected labels for the 8 collected requests (collected from regional-language speakers and AI-translated into English). Drafted by an AI assistant from the request text only, before looking at any tool output. Team review status: [TODO: confirm].",
+  "_note": "SYNTHETIC English evaluation requests written by the team; expected labels drafted by an AI assistant and reviewed by the four team members (two entries each); not real client requests; no external contributors or consent records.",
   "_labelling_convention": {
     "confirmed": "The request clearly states it as a wish or requirement ('should', 'I want', 'I would like', 'we need', 'only a few employees will use it').",
     "hedged": "Softened or undecided statements ('would be good/useful/helpful/nice', 'preferably', 'might', 'I am not sure whether', 'we are thinking about', 'may in the future'). These must NOT be Confirmed.",
@@ -9,9 +9,9 @@
   "_how_to_use": "Save the 8 request texts from the dataset file by id. For each entry below add the matching 'text' (copy verbatim, no edits), then verify every 'quote' and every unclear/hedged phrase is an exact substring of that text. Fix any mismatch rather than changing the text.",
   "requests": [
     {
-      "id": "collected-01",
+      "id": "synth-eval-01",
       "label": "Small clothing business website",
-      "source": "Collected from regional-language speakers; AI-translated into English; expected labels drafted by an AI assistant; team review: [TODO: confirm which entries were reviewed]",
+      "source": "SYNTHETIC English evaluation requests written by the team; expected labels drafted by an AI assistant and reviewed by the four team members (two entries each); not real client requests; no external contributors or consent records.",
       "projectType": "website_portfolio",
       "expected": {
         "confirmedDetails": [
@@ -112,9 +112,9 @@
       }
     },
     {
-      "id": "collected-02",
+      "id": "synth-eval-02",
       "label": "College student management system",
-      "source": "Collected from regional-language speakers; AI-translated into English; expected labels drafted by an AI assistant; team review: [TODO: confirm which entries were reviewed]",
+      "source": "SYNTHETIC English evaluation requests written by the team; expected labels drafted by an AI assistant and reviewed by the four team members (two entries each); not real client requests; no external contributors or consent records.",
       "projectType": "management_system",
       "expected": {
         "confirmedDetails": [
@@ -230,9 +230,9 @@
       }
     },
     {
-      "id": "collected-03",
+      "id": "synth-eval-03",
       "label": "Personal portfolio website",
-      "source": "Collected from regional-language speakers; AI-translated into English; expected labels drafted by an AI assistant; team review: [TODO: confirm which entries were reviewed]",
+      "source": "SYNTHETIC English evaluation requests written by the team; expected labels drafted by an AI assistant and reviewed by the four team members (two entries each); not real client requests; no external contributors or consent records.",
       "projectType": "website_portfolio",
       "expected": {
         "confirmedDetails": [
@@ -328,9 +328,9 @@
       }
     },
     {
-      "id": "collected-04",
+      "id": "synth-eval-04",
       "label": "Restaurant ordering website",
-      "source": "Collected from regional-language speakers; AI-translated into English; expected labels drafted by an AI assistant; team review: [TODO: confirm which entries were reviewed]",
+      "source": "SYNTHETIC English evaluation requests written by the team; expected labels drafted by an AI assistant and reviewed by the four team members (two entries each); not real client requests; no external contributors or consent records.",
       "projectType": "ecommerce",
       "expected": {
         "confirmedDetails": [
@@ -450,9 +450,9 @@
       }
     },
     {
-      "id": "collected-05",
+      "id": "synth-eval-05",
       "label": "Social media management dashboard",
-      "source": "Collected from regional-language speakers; AI-translated into English; expected labels drafted by an AI assistant; team review: [TODO: confirm which entries were reviewed]",
+      "source": "SYNTHETIC English evaluation requests written by the team; expected labels drafted by an AI assistant and reviewed by the four team members (two entries each); not real client requests; no external contributors or consent records.",
       "projectType": "other",
       "expected": {
         "confirmedDetails": [
@@ -576,9 +576,9 @@
       }
     },
     {
-      "id": "collected-06",
+      "id": "synth-eval-06",
       "label": "Event registration platform",
-      "source": "Collected from regional-language speakers; AI-translated into English; expected labels drafted by an AI assistant; team review: [TODO: confirm which entries were reviewed]",
+      "source": "SYNTHETIC English evaluation requests written by the team; expected labels drafted by an AI assistant and reviewed by the four team members (two entries each); not real client requests; no external contributors or consent records.",
       "projectType": "event_portal",
       "expected": {
         "confirmedDetails": [
@@ -702,9 +702,9 @@
       }
     },
     {
-      "id": "collected-07",
+      "id": "synth-eval-07",
       "label": "Online learning platform",
-      "source": "Collected from regional-language speakers; AI-translated into English; expected labels drafted by an AI assistant; team review: [TODO: confirm which entries were reviewed]",
+      "source": "SYNTHETIC English evaluation requests written by the team; expected labels drafted by an AI assistant and reviewed by the four team members (two entries each); not real client requests; no external contributors or consent records.",
       "projectType": "other",
       "expected": {
         "confirmedDetails": [
@@ -821,9 +821,9 @@
       }
     },
     {
-      "id": "collected-08",
+      "id": "synth-eval-08",
       "label": "Inventory management application",
-      "source": "Collected from regional-language speakers; AI-translated into English; expected labels drafted by an AI assistant; team review: [TODO: confirm which entries were reviewed]",
+      "source": "SYNTHETIC English evaluation requests written by the team; expected labels drafted by an AI assistant and reviewed by the four team members (two entries each); not real client requests; no external contributors or consent records.",
       "projectType": "management_system",
       "expected": {
         "confirmedDetails": [

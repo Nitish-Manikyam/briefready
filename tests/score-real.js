@@ -23,6 +23,7 @@ function parseArgs(argv) {
   let mode = "rules"; // "rules" | "ai" | "both"
   let strict = false;
   let ids = null;
+  let outPath = null;
 
   for (const arg of argv) {
     if (arg.startsWith("--file=")) filePath = path.resolve(arg.slice("--file=".length));
@@ -36,12 +37,14 @@ function parseArgs(argv) {
     } else if (arg.startsWith("--ids=")) {
       const rawIds = arg.slice("--ids=".length).split(",").map(s => s.trim()).filter(Boolean);
       if (rawIds.length) ids = new Set(rawIds);
+    } else if (arg.startsWith("--out=")) {
+      outPath = path.resolve(arg.slice("--out=".length));
     } else if (arg === "--strict") {
       strict = true;
     }
   }
 
-  return { filePath, baseUrl: baseUrl.replace(/\/+$/, ""), delayMs, mode, strict, ids };
+  return { filePath, baseUrl: baseUrl.replace(/\/+$/, ""), delayMs, mode, strict, ids, outPath };
 }
 
 function isTodoEntry(item) {
@@ -235,8 +238,10 @@ function summarizeScores(rows) {
     falseConfirmations,
     expectedUnclearTotal,
     matchedUnclear,
+    unclearRecallRate: pct(matchedUnclear, expectedUnclearTotal),
     expectedMissingTotal,
     matchedMissing,
+    missingRecallRate: pct(matchedMissing, expectedMissingTotal),
     totalGapsExpected: expectedUnclearTotal + expectedMissingTotal,
     totalGapsMatched: matchedUnclear + matchedMissing,
     gapRecallRate: pct(matchedUnclear + matchedMissing, expectedUnclearTotal + expectedMissingTotal),
@@ -245,16 +250,18 @@ function summarizeScores(rows) {
 }
 
 async function fetchAiAnalysis(baseUrl, text) {
+  const t0 = Date.now();
   const res = await fetch(`${baseUrl}/api/analyze`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ text })
   });
+  const durationMs = Date.now() - t0;
   const json = await res.json();
   if (!res.ok || !json || json.error === "ai_unavailable") {
-    return { ok: false, reason: (json && json.reason) || `http_${res.status}`, data: null };
+    return { ok: false, reason: (json && json.reason) || `http_${res.status}`, durationMs, data: null };
   }
-  return { ok: true, reason: null, data: json };
+  return { ok: true, reason: null, durationMs, data: json };
 }
 
 async function evaluateCases(cases, { mode = "rules", baseUrl = "http://localhost:3000", delayMs = 13500, aiFetcher = fetchAiAnalysis } = {}) {
@@ -271,6 +278,7 @@ async function evaluateCases(cases, { mode = "rules", baseUrl = "http://localhos
       rulesRows.push({
         id: item.id,
         label: item.label,
+        output: rulesOut,
         score: scorePrediction(rulesOut, item.expected, item.text)
       });
     }
@@ -283,15 +291,24 @@ async function evaluateCases(cases, { mode = "rules", baseUrl = "http://localhos
         aiRows.push({
           id: item.id,
           label: item.label,
-          mode: "ai",
+          mode: res.durationMs != null ? `ai, ${res.durationMs}ms` : "ai",
+          rawMode: "ai",
+          fallbackReason: null,
+          durationMs: res.durationMs != null ? res.durationMs : null,
+          output: res.data,
           score: scorePrediction(res.data, item.expected, item.text)
         });
       } else {
         const fallbackOut = analyse(item.text);
+        const reason = (res && res.reason) || "unavailable";
         aiRows.push({
           id: item.id,
           label: item.label,
-          mode: `fallback (${(res && res.reason) || "unavailable"})`,
+          mode: res && res.durationMs != null ? `fallback (${reason}), ${res.durationMs}ms` : `fallback (${reason})`,
+          rawMode: "rules",
+          fallbackReason: reason,
+          durationMs: res && res.durationMs != null ? res.durationMs : null,
+          output: fallbackOut,
           score: scorePrediction(fallbackOut, item.expected, item.text)
         });
       }
@@ -324,7 +341,7 @@ function printSummary(title, rows, summary) {
     `verbatim=${summary.verbatimConfirmed}/${summary.confirmedTotal} (${summary.verbatimRate}), ` +
     `confirmedMatch=${summary.matchedConfirmed}/${summary.expectedConfirmedTotal} (${summary.confirmedRecallRate}), ` +
     `falseConfirmations=${summary.falseConfirmations}, ` +
-    `gapMatch=${summary.totalGapsMatched}/${summary.totalGapsExpected} (${summary.gapRecallRate}) [unclear=${summary.matchedUnclear}/${summary.expectedUnclearTotal}, missing=${summary.matchedMissing}/${summary.expectedMissingTotal}], ` +
+    `gapMatch=${summary.totalGapsMatched}/${summary.totalGapsExpected} (${summary.gapRecallRate}) [unclear=${summary.matchedUnclear}/${summary.expectedUnclearTotal} (${summary.unclearRecallRate}), missing=${summary.matchedMissing}/${summary.expectedMissingTotal} (${summary.missingRecallRate})], ` +
     `unlabeledExtraGaps=${summary.extraUnlabeledGaps}`
   );
 }
@@ -350,6 +367,10 @@ async function main() {
   }
   if (report.rulesSummary) printSummary("Rule-Based Fallback", report.rulesRows, report.rulesSummary);
   if (report.aiSummary) printSummary(`Live AI Mode (${args.baseUrl})`, report.aiRows, report.aiSummary);
+  if (args.outPath) {
+    fs.mkdirSync(path.dirname(args.outPath), { recursive: true });
+    fs.writeFileSync(args.outPath, JSON.stringify(report, null, 2) + "\n", "utf8");
+  }
 }
 
 if (require.main === module) {
