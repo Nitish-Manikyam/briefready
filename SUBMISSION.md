@@ -27,10 +27,10 @@
     2. Tailors missing checklists per type and sorts every question (`Blocker`, `Important`, `Nice to have`) with explicit text + WCAG AA contrast badges (`Round 1 (a)` quote pulsing spans request & reply).
     3. **Status:** Implemented and verified in both live AI mode and rule-based fallback (`27/27` tests and live browser check on `c54057f`).
   - **Improvement 3 — Measured accuracy on real requests:**
-    1. [`tests/score-real.js`](tests/score-real.js) and [`tests/real-requests.json`](tests/real-requests.json) define a human-labelled anonymised schema and score confirmed grounding, vague false confirmations, and gap recall in AI and rules modes.
-    2. Strict anti-fabrication guards (`isTodoEntry`) skip `[TODO]` template items so no synthetic case or placeholder can pose as real evaluation data.
-    3. **Status:** Evaluation harness complete and unit-tested; real anonymised labelled client requests remain `[TODO]` (`node tests/score-real.js` reports `0` real-request metrics until data is added).
-- **Key Limitation:** All evaluations so far ran on **SYNTHETIC** requests (`10` dev cases, `6` tuning cases in `tests/tuning-6.json`, `4` tuned regression checks in `tests/held-out.json`, `3` live sanity checks on `c54057f`, and the `8` SYNTHETIC English team-written evaluation requests in `tests/synthetic-eval-requests.json`) — real anonymised client requests (`tests/real-requests.json`) remain `[TODO]` (real requests collected: `0`), so no real-world accuracy percentage is claimed yet, and heavy AI request bursts remain subject to Gemini free-tier limits (covered by automatic rule fallback).
+    1. Evaluation harness built (`tests/score-real.js`); evaluated on 8 synthetic English requests (`tests/synthetic-eval-requests.json`, `synth-eval-01`..`08`); real requests collected: `0` (`tests/real-requests.json` remains `[TODO]`).
+    2. Reports unclear recall and missing recall separately (not only the combined figure), plus confirmed grounding and vague/hedged false confirmations across AI and rules modes.
+    3. **Limits:** synthetic inputs, only `8` requests, labels partly AI-drafted (reviewed two entries each by the team), and the tuning group (`synth-eval-01`..`05`) was also scored alongside held-out `synth-eval-06`..`08`.
+- **Key Limitation:** Evaluation used `8` **SYNTHETIC** English team-written requests in `tests/synthetic-eval-requests.json` (plus earlier synthetic dev/tuning/sanity checks) while real anonymised client requests (`tests/real-requests.json`) remain `[TODO]` (real requests collected: `0`); only `8` synthetic requests were scored, labels were partly AI-drafted, unclear recall is low partly because many labelled `"unclear"` items are undecided decisions (`"not sure whether..."`) placed under `Missing`/`Questions` by rules mode, and heavy AI request bursts remain subject to Gemini free-tier limits (covered by automatic rule fallback).
 
 ---
 
@@ -62,13 +62,16 @@
 - **Note on Round 1 Improvement (a):** **Click-to-highlight verified quotes** from Round 1/2 remains intact and now pulses quotes across both **Original request** and **Client’s reply** using Unicode-aware (`\p{L}\p{N}_`) whole-word matching.
 
 ### Improvement 3: Measured accuracy on real requests
-**Status: Evaluation harness built and unit-tested (`tests/score-real.js`, `npm run score:real`); real anonymised labelled request corpus is still `[TODO]`.**
-- **What is built:** [`tests/score-real.js`](tests/score-real.js) and [`tests/real-requests.json`](tests/real-requests.json) define a human-labelled ground-truth JSON schema (with privacy/consent anonymisation rules) and score three exact dimensions across `--mode=rules`, `--mode=ai`, or `--mode=both`:
+**Status: Evaluation harness built (`tests/score-real.js`); evaluated on 8 synthetic English requests (`tests/synthetic-eval-requests.json`, `synth-eval-01`..`08`); real requests collected: `0` (`tests/real-requests.json` stays `[TODO]`).**
+- **What is built:** [`tests/score-real.js`](tests/score-real.js) evaluates [`tests/synthetic-eval-requests.json`](tests/synthetic-eval-requests.json) (and [`tests/real-requests.json`](tests/real-requests.json) when real data is added) across `--mode=rules`, `--mode=ai`, or `--mode=both`:
   - **(a) Confirmed grounding:** verbatim quote count / total `confirmed`, plus expected concrete detail recall (`matchedConfirmed / expectedConfirmedTotal`).
   - **(b) Vague/hedged false confirmations:** whole-term detection counting how many labelled vague/hedged phrases wrongly entered `confirmed`.
-  - **(c) Gap recall & over-flagging:** `Unclear` and `Missing` recall against human-labelled scoping gaps plus count of unlabeled extra gap items.
+  - **(c) Separate unclear & missing gap recall plus over-flagging:** `unclear` recall (`matchedUnclear / expectedUnclearTotal`) and `missing` recall (`matchedMissing / expectedMissingTotal`) reported separately (not only the combined gap figure), alongside unlabeled extra gap counts.
+- **Label review & dataset note:** The 8 requests (`synth-eval-01`..`08`) are **SYNTHETIC English evaluation requests written by the team** (not collected from clients, not translated, no external contributors or consent records). Labels were drafted by an AI assistant and reviewed by all four team members (two entries each, eight in total): Nitish A R checked that Confirmed items were supported by the client's words and that unclear items were separated; Prajwal Varma checked the correctness of the labels and whether quotes matched the requests; Kada Rohtih checked from the user's perspective that the labels were easy to understand; Prajwal K D checked that important requirements were identified and missing information was highlighted.
+- **Why unclear recall differs from missing recall:** Unclear recall is low partly because many labelled `"unclear"` items are undecided decisions (`"not sure whether..."`, `"haven't decided whether..."`) that rules mode places under `Missing` or in `Questions` rather than `Unclear`.
+- **Limits:** Synthetic inputs, only 8 requests, labels partly AI-drafted, and the set used for tuning (`synth-eval-01`..`05`) was also used for scoring (reported separately from held-out `synth-eval-06`..`08`).
 - **Strict anti-fabrication behavior:** `isTodoEntry()` skips `[TODO]` template items; `npm run score:real` currently reports `No labelled real requests found yet (1 [TODO] placeholder(s) in real-requests.json). Skipping evaluation — 0 fabricated metrics reported.`
-- **Remaining `[TODO]`:** `[TODO: Collect and label 10–15 anonymised real vague client requests with consent in tests/real-requests.json, run baseline + post-tuning rules/AI evaluation with node tests/score-real.js, and record real before/after numbers here.]`
+- **Remaining `[TODO]`:** `[TODO: Collect and label anonymised real vague client requests with consent in tests/real-requests.json (currently 0 real requests collected).]`
 
 ---
 
@@ -259,7 +262,7 @@ Browser (public/index.html + public/engine.js)
 - **AI Models (configurable via env vars):** Primary `GEMINI_MODEL` defaulting to `gemini-2.5-flash`; fallback `GEMINI_FALLBACK_MODEL` defaulting to `gemini-2.5-flash-lite` (plus secondary fallback checks).
 - **Libraries & Frameworks:** Zero runtime libraries; vanilla HTML5/CSS3/ES2022 JS and Node.js built-ins (`http`, `fs`, `path`, `crypto`, `assert`, `URL`), plus Google Fonts (`Newsreader`, `Public Sans`).
 - **Tools & AI Assistants:** Git, Vercel hosting/serverless runtime, custom Node test & evaluation scripts (`tests/unit.js`, `tests/score-real.js`, `tests/run.js`), Antigravity (using Google Gemini) for code generation under team leader prompts/review, and Claude for earlier planning/prompt drafting.
-- **Authorship disclosure:** Most of the code was generated with an AI coding assistant (Antigravity, using Google Gemini) from prompts written by the team leader, with help from Claude on planning and prompt writing. Team members directed the work, tested it, reviewed it and gathered feedback. No team member wrote code by hand in Round 2. `[TODO: Confirm/update authorship disclosure for Round 3 if any team member wrote code or edits by hand.]`
+- **Authorship disclosure:** No team member wrote code by hand in Round 3. The implementation was generated using AI coding assistance (Antigravity with Google Gemini, with Claude helping with planning and prompt writing), while team members contributed through planning, prompts, reviewing, testing and coordinating. (No team member wrote code by hand in Round 2 either.)
 
 ---
 
@@ -269,26 +272,32 @@ Source: [`survey-evidence.md`](survey-evidence.md) *(Round 2 anonymous 5-respond
 
 - **Part A (Problem validation):** **4 of 5 respondents had received an unclear project request** (missing features `4`, scope/pages `2`, deadline `2`, budget `2`, content `2`, definition of done `2` + `"expected final result"` `1`), causing extra follow-up questions (`3`), wrong assumptions (`2`), rework (`2`), and delays (`2`).
 - **Part B (Product feedback):** Ratings `5, 5, 4, 3, 3` (avg **4.0**). Feedback themes directly drove Round 3 Improvements 2 & 3: tailoring questions to the project type (`2`), prioritising missing requirements (`1`), technical nuance (`1`), and over-flagging risk (`1`).
-- `[TODO: Add Round 3 novice user testing observations (e.g., 3 peers trying the live journey unassisted) and real labelled client requests collected by the team, if available.]`
+
+### Three-person usability test
+Kada Rohtih ran a small test with three people, who tried BriefReady on project requests. The observations below are Kada's summary, not verbatim quotes.
+
+- **Tester 1:** the site was easy to understand and the Confirmed, Unclear and Missing labels were useful, but the difference between Unclear and Missing could be explained better.
+- **Tester 2:** the generated questions were helpful because they pointed to things to discuss with the client before starting; the interface was simple but some sections needed clearer explanations.
+- **Tester 3:** showing the original request beside the generated brief made comparison easy and editing was useful, but first-time users would benefit from some guidance.
+
+Overall: the feedback points to explaining the labels better, simplifying some sections and being more beginner-friendly. Only the short one-line legend near the results (`"Confirmed = the client clearly said it. Unclear = the client mentioned it but the wording is vague or undecided. Missing = the client did not mention it at all."`, commit `354da4f`, passing in `tests/unit.js`) was changed because of this feedback; simplifying sections and adding further beginner-friendly guidance are listed as planned improvements.
 
 ---
 
 ## Team Contributions
 
-*(Preserved Round 2 table below; please fill in Round 3 member tasks honestly before submission.)*
-
 | Team Member | Role | Round 2 Contribution | Round 3 Contribution |
 | --- | --- | --- | --- |
-| **Nitish A R (Leader)** | Product lead and evaluation | Set the project direction and scope; wrote and reviewed the prompts that directed the build; reviewed each report from the AI assistant; set up the GitHub repository and the Vercel deployment and its environment variables; prepared the final submission. | `[TODO: fill in Nitish's Round 3 actions honestly — e.g. seat confirmation, Round 3 prompts/reviews, deploy, submission]` |
-| **Prajwal Varma** | Backend and verification | Tested the backend behaviour on the live site: ran a set of test requests including a prompt-injection attempt, checked that quotes shown matched the original text, and logged any failures; reviewed the technical description in the README. | `[TODO: fill in Prajwal Varma's Round 3 testing/verification work honestly]` |
-| **Kada Rohtih** | Frontend and experience | Tested the interface: mobile layout, keyboard use, light and dark themes, editing, Copy brief and Download .md; reported usability problems and reviewed the layout. | `[TODO: fill in Kada Rohtih's Round 3 usability/user-observation work honestly]` |
-| **Prajwal K D** | AI integration and deployment | Collected survey responses and compiled the user-testing evidence; checked the live deployment from a separate device and browser. | `[TODO: fill in Prajwal K D's Round 3 real-request collection / device verification work honestly]` |
+| **Nitish A R (Leader)** | Product lead and evaluation | Set the project direction and scope; wrote and reviewed the prompts that directed the build; reviewed each report from the AI assistant; set up the GitHub repository and the Vercel deployment and its environment variables; prepared the final submission. | I mainly handled the project direction, development coordination and deployment. I also prepared prompts and reviewed the AI-generated implementation to make sure the application worked as expected. |
+| **Prajwal Varma** | Backend and verification | Tested the backend behaviour on the live site: ran a set of test requests including a prompt-injection attempt, checked that quotes shown matched the original text, and logged any failures; reviewed the technical description in the README. | I mainly focused on backend testing and checking the correctness of the generated results. I also tested how the application handled unusual inputs and prompt-injection attempts. |
+| **Kada Rohtih** | Frontend and experience | Tested the interface: mobile layout, keyboard use, light and dark themes, editing, Copy brief and Download .md; reported usability problems and reviewed the layout. | I mainly worked on frontend testing and usability. I checked the mobile layout, themes, editing options and overall ease of use. |
+| **Prajwal K D** | AI integration and deployment | Collected survey responses and compiled the user-testing evidence; checked the live deployment from a separate device and browser. | I mainly helped with survey collection and user feedback. I also tested the deployed application using another device and browser. |
 
 ---
 
 ## Known Limitations
 
-- **Real labelled evaluation set pending team input:** `tests/score-real.js` and `tests/real-requests.json` are implemented and verified with fixtures, but real anonymised labelled client requests remain `[TODO]`. No accuracy percentage is fabricated or claimed.
+- **Real labelled evaluation set remains `[TODO]`:** Real requests collected: `0` (`tests/real-requests.json` retains its `[TODO]` template). Evaluation harness results come from `8` **SYNTHETIC** English requests written by the team (`tests/synthetic-eval-requests.json`), with labels drafted by an AI assistant and reviewed (two entries each) by the four team members. Limits: synthetic inputs, only `8` requests, labels partly AI-drafted, and `synth-eval-01`..`05` informed tuning; unclear recall is low partly because undecided decisions (`"not sure whether..."`) are routed by rules mode into `Missing`/`Questions` rather than `Unclear`.
 - **Timeout headroom & tuned synthetic boundary:** Server-side timeout is `12000 ms` per model attempt inside a `25000 ms` total budget with one transient network retry (`b62b6ef`) and a `27000 ms` client wait (`be2fb11`), backed by explicit `"maxDuration": 30` in `vercel.json` (`89cb980`). On the 6 earlier cases (`tests/tuning-6.json`), `ho-04` hit one transient `fetch failed` fallback (`10554 ms`) while the other `5` succeeded in `4695–7136 ms`. After the 4-case set (`tests/held-out.json`) exposed 3 rule gaps untuned (`2ef9dd3`), those gaps were tuned in Step 2 (`8b8b1a2`), so post-tuning results on `tests/held-out.json` are regression checks rather than clean held-out scores. *(Neither synthetic set represents real client requests.)*
 - **Rule-engine English & regex heuristics:** Fallback mode handles English scoping cues deterministically; non-English requests safely produce general `Missing` questions without false confirmations, while deeper semantic understanding relies on AI mode.
 - **Gemini free-tier quota & cold-start limiter:** Free-tier `RPM`/`RPD` limits can trigger automatic fallback during spikes, and the in-memory `10`/min IP limiter resets across serverless instances.
@@ -302,3 +311,4 @@ Source: [`survey-evidence.md`](survey-evidence.md) *(Round 2 anonymous 5-respond
 2. **Shareable client-reply links (stateless or optional ephemeral link):** Generate a lightweight link containing pre-filled questions so clients can submit answers directly back into the **Client’s reply** re-check flow.
 3. **Version-to-version scope diff tracking:** Track changes between initial `Draft brief` and post-reply revisions cleanly in Markdown exports so agencies and clients see exactly what changed.
 4. **Multi-language fallback & thread parser:** Expand local fallback dictionaries and email/chat thread normalization beyond English single-thread inputs.
+5. **Beginner-friendly UI simplification & guidance:** Beyond the one-line Confirmed/Unclear/Missing legend already added (`354da4f`), simplify verbose sections and add guided onboarding cues in response to the three-person usability test feedback.
