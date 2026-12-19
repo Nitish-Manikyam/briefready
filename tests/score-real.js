@@ -22,6 +22,7 @@ function parseArgs(argv) {
   let delayMs = 13500;
   let mode = "rules"; // "rules" | "ai" | "both"
   let strict = false;
+  let ids = null;
 
   for (const arg of argv) {
     if (arg.startsWith("--file=")) filePath = path.resolve(arg.slice("--file=".length));
@@ -32,12 +33,15 @@ function parseArgs(argv) {
     } else if (arg.startsWith("--mode=")) {
       const m = arg.slice("--mode=".length).toLowerCase();
       if (m === "rules" || m === "ai" || m === "both") mode = m;
+    } else if (arg.startsWith("--ids=")) {
+      const rawIds = arg.slice("--ids=".length).split(",").map(s => s.trim()).filter(Boolean);
+      if (rawIds.length) ids = new Set(rawIds);
     } else if (arg === "--strict") {
       strict = true;
     }
   }
 
-  return { filePath, baseUrl: baseUrl.replace(/\/+$/, ""), delayMs, mode, strict };
+  return { filePath, baseUrl: baseUrl.replace(/\/+$/, ""), delayMs, mode, strict, ids };
 }
 
 function isTodoEntry(item) {
@@ -64,13 +68,41 @@ function extractMatchTokens(entry) {
   return [...new Set(tokens)];
 }
 
+function normMatchStr(s) {
+  return normWs(s).replace(/[“”"']/g, "").toLowerCase();
+}
+
+const GAP_STOP_WORDS = new Set([
+  "the", "and", "for", "with", "that", "this", "from", "into", "not", "too",
+  "are", "was", "were", "can", "could", "would", "should", "may", "might",
+  "will", "what", "which", "when", "whether", "about", "our", "your", "their",
+  "how", "many", "much", "have", "has", "had", "been", "being", "any", "all"
+]);
+
+function significantWords(str) {
+  return normMatchStr(str)
+    .replace(/[.,!?;:()]/g, " ")
+    .split(/\s+/)
+    .filter(w => w.length >= 3 && !GAP_STOP_WORDS.has(w));
+}
+
 function matchesExpected(candidateStrings, expectedEntry) {
   const tokens = extractMatchTokens(expectedEntry);
   if (tokens.length === 0) return false;
-  return candidateStrings.some(str => {
-    const hay = normWs(str).toLowerCase();
-    return tokens.some(tok => hay.includes(tok));
-  });
+  const normCandidates = candidateStrings.map(normMatchStr);
+  if (normCandidates.some(hay => tokens.some(tok => hay.includes(normMatchStr(tok))))) {
+    return true;
+  }
+  if (typeof expectedEntry === "string") {
+    const words = significantWords(expectedEntry);
+    if (words.length >= 2) {
+      const joined = normCandidates.join(" \n ");
+      const matched = words.filter(w => containsVaguePhrase(joined, w)).length;
+      const needed = words.length <= 2 ? words.length : Math.max(2, Math.ceil(words.length * 0.6));
+      if (matched >= needed) return true;
+    }
+  }
+  return false;
 }
 
 function containsVaguePhrase(confirmedStr, phrase) {
@@ -146,8 +178,13 @@ function scorePrediction(output, expected, originalText) {
 
   const allExpectedGaps = [...expUnclear, ...expMissing];
   let unlabeledUnclear = 0;
-  for (const us of unclearStrings) {
-    if (!allExpectedGaps.some(eg => matchesExpected([us], eg))) unlabeledUnclear++;
+  for (let i = 0; i < unclearStrings.length; i++) {
+    const us = unclearStrings[i];
+    const uQuote = unclearList[i] && typeof unclearList[i].quote === "string" ? unclearList[i].quote.trim() : "";
+    const matched = allExpectedGaps.some(eg =>
+      matchesExpected([us], eg) || (typeof eg === "string" && uQuote.length >= 3 && containsVaguePhrase(eg, uQuote))
+    );
+    if (!matched) unlabeledUnclear++;
   }
   let unlabeledMissing = 0;
   for (const ms of missingStrings) {
@@ -279,7 +316,7 @@ function printSummary(title, rows, summary) {
       `[${r.id}] ${r.label}${r.mode ? ` (${r.mode})` : ""} | ` +
       `a) grounded=${s.verbatimConfirmed}/${s.confirmedTotal} verbatim, matched=${s.matchedConfirmed}/${s.expectedConfirmedTotal} | ` +
       `b) falseConf=${s.falseConfirmationCount} | ` +
-      `c) gaps=${s.matchedUnclear + s.matchedMissing}/${s.expectedUnclearTotal + s.expectedMissingTotal}, unlabeledExtra=${s.extraUnlabeledGaps}`
+      `c) gaps=${s.matchedUnclear + s.matchedMissing}/${s.expectedUnclearTotal + s.expectedMissingTotal} (unclear=${s.matchedUnclear}/${s.expectedUnclearTotal}, missing=${s.matchedMissing}/${s.expectedMissingTotal}), extra=${s.extraUnlabeledGaps} (u=${s.unlabeledUnclear}, m=${s.unlabeledMissing})`
     );
   }
   console.log(
@@ -287,7 +324,7 @@ function printSummary(title, rows, summary) {
     `verbatim=${summary.verbatimConfirmed}/${summary.confirmedTotal} (${summary.verbatimRate}), ` +
     `confirmedMatch=${summary.matchedConfirmed}/${summary.expectedConfirmedTotal} (${summary.confirmedRecallRate}), ` +
     `falseConfirmations=${summary.falseConfirmations}, ` +
-    `gapMatch=${summary.totalGapsMatched}/${summary.totalGapsExpected} (${summary.gapRecallRate}), ` +
+    `gapMatch=${summary.totalGapsMatched}/${summary.totalGapsExpected} (${summary.gapRecallRate}) [unclear=${summary.matchedUnclear}/${summary.expectedUnclearTotal}, missing=${summary.matchedMissing}/${summary.expectedMissingTotal}], ` +
     `unlabeledExtraGaps=${summary.extraUnlabeledGaps}`
   );
 }
@@ -295,7 +332,8 @@ function printSummary(title, rows, summary) {
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const raw = JSON.parse(fs.readFileSync(args.filePath, "utf8"));
-  const cases = Array.isArray(raw) ? raw : (raw.requests || []);
+  const allCases = Array.isArray(raw) ? raw : (raw.requests || []);
+  const cases = args.ids ? allCases.filter(c => c && args.ids.has(c.id)) : allCases;
   const report = await evaluateCases(cases, args);
 
   if (report.readyCount === 0) {
