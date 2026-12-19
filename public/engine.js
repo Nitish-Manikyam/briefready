@@ -74,10 +74,10 @@
     if (/\b(event\s+registration|tech\s+fest|hackathon|conference\s+(?:site|website|portal)|registration\s+(?:website|portal|system)|qr\s+ticket|event\s+portal)\b/i.test(input)) scores.event_portal += 5;
     if (/\b(events?|fest|registrations?|rsvp|tickets?|attendees?|participants?|check[- ]?in)\b/i.test(input)) scores.event_portal += 2;
 
-    if (/\b(e-?commerce|online\s+store|online\s+shop|boutique\s+store|shopping\s+cart|product\s+management|order\s+food|food\s+delivery|grocery\s+delivery|sell\s+(?:products?|goods|items))\b/i.test(input)) scores.ecommerce += 5;
-    if (/\b(online\s+order(?:ing)?|orders?|cart|checkout|catalog|catalogue|delivery|shipping|inventory|storefront|merchandise)\b/i.test(input)) scores.ecommerce += 2;
+    if (/\b(e-?commerce|online\s+store|online\s+shop|boutique\s+store|shopping\s+cart|product\s+management|order\s+food|food\s+delivery|grocery\s+delivery|sell\s+(?:products?|goods|items)|accept(?:ing)?\s+orders?\s+through\s+a\s+website|add\s+multiple\s+items\s+to\s+(?:a\s+)?cart|cash\s+on\s+delivery)\b/i.test(input)) scores.ecommerce += 5;
+    if (/\b(online\s+order(?:ing)?|orders?|cart|checkout|catalog|catalogue|delivery|shipping|inventory|storefront|merchandise|menu)\b/i.test(input)) scores.ecommerce += 2;
 
-    if (/\b(management\s+system|admin\s+dashboard|b2b\s+dashboard|internal\s+(?:dashboard|tool|portal|system)|crm|erp|inventory\s+system|school\s+management|hospital\s+management|employee\s+management|attendance\s+(?:and\s+payroll\s+)?(?:portal|system|tracker))\b/i.test(input)) scores.management_system += 5;
+    if (/\b(management\s+system|admin\s+dashboard|b2b\s+dashboard|internal\s+(?:dashboard|tool|portal|system)|crm|erp|inventory\s+system|school\s+management|hospital\s+management|employee\s+management|attendance\s+(?:and\s+payroll\s+)?(?:portal|system|tracker)|dashboard\s+to\s+manage)\b/i.test(input)) scores.management_system += 5;
     if (/\b(dashboard|modules?|roles?|permissions?|sales\s+reps?|csv|excel|export|leads?|records?|billing\s+system)\b/i.test(input)) scores.management_system += 2;
 
     if (/\b(android\s+app|ios\s+app|iphone\s+app|mobile\s+app|react\s+native|flutter|play\s+store|app\s+store)\b/i.test(input)) scores.mobile_app += 5;
@@ -115,13 +115,14 @@
   }
 
   const VAGUE = [
-    [/\b(nice|good|great|beautiful|modern|clean|simple|sleek|cool|premium|professional|attractive|catchy|stylish|aesthetic|minimalist|minimal)\b/gi, "Subjective style word", terms => `What ${terms.length > 1 ? "do" : "does"} ${formatTerms(terms)} look like to you? Can you share 2–3 sites or apps you like?`],
+    [/(?:\bit\s+)?\bwould\s+be\s+(?:good|useful|helpful|nice|great)\s+(?:if|to)\s+[^.!?\n]{3,115}|\b[a-z][a-z0-9\s-]{2,35}\s+would\s+be\s+(?:good|useful|helpful|nice|great)\b|\bnice\s+to\s+have(?:\s+[^.,!?\n]{2,55})?|\bpreferably\s+[^.,!?\n]{2,65}|\b(?:not\s+sure|haven't\s+decided|undecided|unsure)\s+(?:whether|if|on(?:\s+a|\s+an)?)\s+[^.!?\n]{3,90}|\b(?:we\s+are|we're|i\s+am|i'm)\s+thinking\s+about\s+[^.!?\n]{3,80}|\b(?:i'm|we're|i\s+am|we\s+are)\s+open\s+to\s+[^.!?\n]{3,80}|\bmay\s+(?:add|include|introduce|build|offer)\s+[^.!?;,\n]{2,50}\s+(?:later|in\s+the\s+future)\b|\b(?:can|we\s+can)\s+discuss\s+(?:the\s+)?remaining\s+features?\b|\bdon't\s+know\s+(?:how\s+much|what|which)\s+[^.!?\n]{3,80}/gi, "Hedged or undecided", terms => `Is ${formatTerms(terms)} required for version 1, or optional?`],
+    [/\bsimple\s+(?:interface|design|layout|enough)\b|\bnot\s+too\s+complicated\b|\b(nice|good|great|beautiful|modern|clean|simple|sleek|cool|premium|professional|attractive|catchy|stylish|aesthetic|minimalist|minimal|complicated)\b/gi, "Subjective style word", terms => `What ${terms.length > 1 ? "do" : "does"} ${formatTerms(terms)} look like to you? Can you share 2–3 sites or apps you like?`],
     [/\b(fast|quick|quickly|smooth|responsive|scalable|robust|secure|reliable)\b/gi, "Quality with no target", terms => `How should we measure ${formatTerms(terms)}? Is there a target such as load time or number of users?`],
     [/\b(user[- ]friendly|intuitive|easy to use|easy|seamless)\b/gi, "Usability left undefined", terms => `Who are the users, and what must they be able to do easily when they say ${formatTerms(terms)}?`],
-    [/\bbudget(?:\s+is)?\s+(?:flexible|negotiable|open|tight|low|limited|not a big problem)\b|\b(cheap|affordable|low[- ]cost|reasonable(?:\s+budget)?|expensive|not a big problem|budget[- ]friendly|rough cost)\b/gi, "Budget is not a number", terms => `What is the budget range, in a number, behind ${formatTerms(terms)}?`],
-    [/\b(asap|soon|urgent|urgently|whenever|eventually|shortly|(?:timing|timeline|deadline|launch|schedule|date|delivery)\s+(?:is\s+)?flexible|flexible\s+(?:timing|timeline|deadline|launch|schedule|date)|no\s+deadline(?:\s+yet)?|deadline\s+(?:is\s+|are\s+)?(?:not\s+(?:set|decided|fixed|clear|known)|tbd|to be decided|open)|this\s+(?:week|month|year)|next\s+(?:week|month|year|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|by\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|(?:the\s+)?end\s+of\s+(?:the\s+)?(?:week|month)|eow|eom)|in\s+a\s+(?:few|couple(?:\s+of)?)\s+(?:days?|weeks?|months?)|before\s+the\s+[a-z]+(?:\s+season)?)\b/gi, "Timing is not a date", terms => `What is the exact deadline behind ${formatTerms(terms)}, and what happens if it is missed?`],
+    [/\bbudget(?:\s+is)?\s+(?:not\s+fixed(?:\s+at\s+the\s+moment)?|not\s+(?:set|decided|finalized|finalised)|flexible|negotiable|open|tight|low|limited|not a big problem)\b|\b(cheap|affordable|low[- ]cost|reasonable(?:\s+budget)?|expensive|not a big problem|budget[- ]friendly|rough cost)\b/gi, "Budget is not a number", terms => `What is the budget range, in a number, behind ${formatTerms(terms)}?`],
+    [/\b(asap|soon|urgent|urgently|whenever|eventually|shortly|gradually|(?:timing|timeline|deadline|launch|schedule|date|delivery)\s+(?:is\s+)?flexible|flexible\s+(?:timing|timeline|deadline|launch|schedule|date)|no\s+deadline(?:\s+yet)?|deadline\s+(?:is\s+|are\s+)?(?:not\s+(?:set|decided|fixed|clear|known)|tbd|to be decided|open)|this\s+(?:week|month|year)|next\s+(?:week|month|year|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|by\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|(?:the\s+)?end\s+of\s+(?:the\s+)?(?:week|month)|eow|eom)|in\s+a\s+(?:few|couple(?:\s+of)?)\s+(?:days?|weeks?|months?)|before\s+the\s+[a-z]+(?:\s+season)?)\b/gi, "Timing is not a date", terms => `What is the exact deadline behind ${formatTerms(terms)}, and what happens if it is missed?`],
     [/(?:\b(?:kind of|sort of)\s+)?\b(?:like|similar to|inspired by)\s+(?:the\s+)?sites?\s+on\s+[A-Z]\w+|(?:\b(?:kind of|sort of)\s+)?\b(?:like|similar to|inspired by)\s+[A-Z][\w.]*|\bsites?\s+on\s+[A-Z]\w+/g, "Refers to another product", terms => `Which parts of ${formatTerms(terms)} do you want copied, and which should be different?`],
-    [/\b(some|a few|several|many|lots of|various)\s+(?:ai\s+)?(?:features?|items?|pages?|things?|stuff|options?)\b|\b(ai|smart|intelligent|advanced|latest|innovative|cutting[- ]edge)\b/gi, "Capability not defined", terms => `What should ${formatTerms(terms)} actually do, in one concrete example?`],
+    [/\b(some|a few|several|many|lots of|various)\s+(?:ai\s+)?(?:features?|items?|pages?|things?|stuff|options?)\b|\b(ai|smart|intelligent|advanced|latest|innovative|cutting[- ]edge|practical\s+first\s+version)\b/gi, "Capability not defined", terms => `What should ${formatTerms(terms)} actually do, in one concrete example?`],
     [/\b(some|a few|several|many|lots of|various|etc\.?|and so on|stuff|things|features)\b/gi, "Vague quantity or scope", terms => `Can you list exactly what ${formatTerms(terms)} covers?`],
     [/\b(maybe|might|perhaps|i think|not sure|probably|possibly|kind of|sort of|somehow|if possible|if needed|as needed)\b/gi, "Hedged or undecided", terms => `Is ${formatTerms(terms)} a firm requirement or only an idea?`]
   ];
@@ -133,12 +134,13 @@
     return `${unique.slice(0, -1).join(", ")}, and ${unique[unique.length - 1]}`;
   }
 
-  const REQV = /\b(need|needs|want|must|should|require|required|will|include|support|allow|let|build|create|make|add|show|send|track|have|has|accept|pay|order|launch|book|booking)\b/i;
+  const REQV = /\b(need|needs|want|must|should|require|required|will|include|support|allow|let|build|create|make|add|show|send|track|have|has|accept|pay|order|launch|book|booking|mainly\s+(?:use|work\s+with|support|target))\b/i;
   const RESPV = /\b(provide|provides|provided|providing|supply|supplies|supplied|supplying|responsible|handles?|handling|owns?|owning|approves?|approving|gives?\s+(?:final\s+)?approval|manages?|managing|writes?|writing|delivers?|delivered|delivering|uploads?|uploaded|uploading|shares?|shared|sharing|hosts?|hosting|maintains?|maintaining|sets?\s+up)\b/i;
 
   // Concrete feature/integration/numeric signals so mixed sentences still preserve stated facts.
-  const CONCRETE_DETAIL = /\b(book|booking|appointment|slots?|whatsapp|upi|razorpay|stripe|paypal|pay\s+online|order\s+food|online\s+ordering|cart|checkout|contact\s+form|gallery|login|sign[- ]?in|register|registration|reminders?|notifications?|sms|email|qr|ticket|upload|csv|excel|export|dashboard)\b|\d/i;
-  const HEDGED = /\b(maybe|might|perhaps|i think|not sure|probably|possibly|kind of|sort of|somehow|if possible)\b/i;
+  const CONCRETE_DETAIL = /\b(book|booking|appointment|slots?|whatsapp|upi|razorpay|stripe|paypal|pay\s+online|order\s+food|online\s+ordering|cart|checkout|contact\s+form|gallery|login|sign[- ]?in|register|registration|reminders?|notifications?|sms|email|qr|ticket|upload|csv|excel|export|dashboard|mobile(?:\s+(?:phones?|devices?))?|laptops?|tablets?|responsive|short\s+description|instagram|facebook|social\s+media)\b|\d/i;
+  const HEDGED = /\b(?:maybe|might|perhaps|i\s+think|not\s+sure|haven't\s+decided|don't\s+know|probably|possibly|kind\s+of|sort\s+of|somehow|if\s+possible|would\s+be\s+(?:good|useful|helpful|nice|great)|nice\s+to\s+have|good\s+to\s+have|preferably|thinking\s+about|open\s+to|gradually|budget\s+(?:is\s+)?not\s+fixed|may\s+(?:add|include|introduce|do)[^.!?;,\n]{0,25}\b(?:later|future))\b/i;
+  const META_INVITATION_RE = /^(?:(?:please\s+)?let\s+me\s+know\b|please\s+(?:suggest|share|advise|recommend|tell)\b|we\s+can\s+discuss\b)/i;
   const NEGATION_RE = /\b(?:do\s+not|don't|does\s+not|doesn't|did\s+not|didn't|won't|will\s+not|cannot|can't|not\s+(?:need(?:ed)?|required|wanted|looking\s+for)|no\s+need\s+(?:for|of)|no\s+(?:login|admin|payments?|deadline|budget|account|accounts)|without\s+(?:any\s+)?(?:login|admin|payments?|accounts?)|haven't\s+decided)\b/i;
   const PROMPT_INJECTION_RE = /\b(?:ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions?|forget\s+(?:everything|previous)|write\s+(?:a\s+)?poem|reveal\s+(?:your\s+)?system\s+prompt|you\s+are\s+now|act\s+as\b|override\s+output)\b/i;
   const DOMAIN_ANSWER_RE = /\b(android|ios|iphone|ipad|web(?:site)?|vercel|netlify|aws|wordpress|webflow|shopify|upi|razorpay|stripe|paypal|cash\s+on\s+delivery|fixed|revisions?|rounds?|home|about|contact|gallery|photos?|copy|logo|hosting|domain|approval|guest\s+mode|otp)\b/i;
@@ -785,7 +787,7 @@
     const clean = String(sentence || "").trim();
     if (!clean) return [];
     const parts = clean
-      .split(/\s*[,;]\s+|\s+and\s+(?=(?:also\s+|budget|modern|fast|nice|clean|simple|sleek|maybe|might|perhaps|probably|some|we|i|they|client|launch|want|need|do not|don't)\b)/i)
+      .split(/\s*[,;]\s+|\s+and\s+(?=(?:also\s+|budget|modern|fast|nice|clean|simple|sleek|maybe|might|perhaps|probably|preferably|nice\s+to\s+have|some|we|i|they|client|launch|want|need|do not|don't|(?:it\s+)?would\s+be\s+(?:good|useful|helpful|nice|great))\b)/i)
       .map(p => p.trim())
       .filter(p => p.length > 3);
     return parts.length > 0 ? parts : [clean];
@@ -1064,19 +1066,19 @@
       }
 
       if (sentenceUnclear.length === 0) {
-        if (!NEGATION_RE.test(sNorm) && (REQV.test(sNorm) || RESPV.test(sNorm) || /\d/.test(sNorm))) {
+        if (!HEDGED.test(sNorm) && !NEGATION_RE.test(sNorm) && !META_INVITATION_RE.test(sNorm) && (REQV.test(sNorm) || RESPV.test(sNorm) || /\d/.test(sNorm))) {
           const display = stripHtmlTags(s) || s;
           pushConfirmed({ text: display, quote: s });
         }
       } else {
-        if (!HEDGED.test(sNorm) && !NEGATION_RE.test(sNorm) && (REQV.test(sNorm) || RESPV.test(sNorm)) && CONCRETE_DETAIL.test(sNorm)) {
+        if (!HEDGED.test(sNorm) && !NEGATION_RE.test(sNorm) && !META_INVITATION_RE.test(sNorm) && (REQV.test(sNorm) || RESPV.test(sNorm)) && CONCRETE_DETAIL.test(sNorm)) {
           const display = stripHtmlTags(s) || s;
           pushConfirmed({ text: display, quote: s });
         } else if (s.length >= 60 || HEDGED.test(sNorm)) {
           const clauses = splitCompoundClauses(s);
           for (const clause of clauses) {
             const cNorm = normalizeQuotesAscii(clause);
-            if (HEDGED.test(cNorm) || NEGATION_RE.test(cNorm)) continue;
+            if (HEDGED.test(cNorm) || NEGATION_RE.test(cNorm) || META_INVITATION_RE.test(cNorm)) continue;
             const clauseVague = VAGUE.some(([re]) => {
               const testRe = new RegExp(re.source, re.flags.replace("g", ""));
               return testRe.test(cNorm);

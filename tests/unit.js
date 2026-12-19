@@ -2008,6 +2008,41 @@ async function main() {
       const briefPos = html.indexOf('data-k="b"');
       assert(renderPos > 0 && legendPos > renderPos && briefPos > legendPos, "Legend must render near the top of results before Draft brief");
     });
+
+    await test("General hedge tuning excludes soft wishes and meta-invitations from Confirmed without weakening verifier", async () => {
+      const { analyse } = require("../public/engine");
+      const hedgeSample = [
+        "I run a local fitness studio and want a web portal for class schedules.",
+        "Members should see class timings on mobile phones and booking must send SMS alerts, and preferably include calendar sync.",
+        "It would be useful to track trainer attendance.",
+        "It would be nice to have referral discounts.",
+        "We are thinking about adding loyalty points, but I'm open to starting with member profiles.",
+        "I will write copy and share it gradually.",
+        "My budget is not fixed at the moment.",
+        "Let me know what information you need from my side."
+      ].join(" ");
+
+      const out = analyse(hedgeSample);
+      const confTexts = out.confirmed.map(c => c.quote).join(" | ");
+      assert(!/would be useful/i.test(confTexts), "Must not confirm 'would be useful' wish");
+      assert(!/nice to have/i.test(confTexts), "Must not confirm 'nice to have' wish");
+      assert(!/preferably include calendar/i.test(confTexts), "Must not confirm hedged 'preferably' tail clause");
+      assert(!/thinking about|open to/i.test(confTexts), "Must not confirm 'thinking about' / 'open to' ideas");
+      assert(!/gradually/i.test(confTexts), "Must not confirm ambiguous 'gradually' timing");
+      assert(!/Let me know what information/i.test(confTexts), "Must not confirm client meta-question");
+      assert(/class timings on mobile/i.test(confTexts) || /SMS alerts/i.test(confTexts), "Must preserve concrete clause before hedged suffix");
+
+      const uncQuotes = out.unclear.map(u => u.quote);
+      assert(uncQuotes.some(q => /would be useful/i.test(q)), "Should quote 'would be useful' phrase in unclear");
+      assert(uncQuotes.some(q => /preferably/i.test(q)), "Should quote 'preferably' phrase in unclear");
+      assert(uncQuotes.some(q => /nice to have/i.test(q)), "Should quote 'nice to have' phrase in unclear");
+      assert(uncQuotes.some(q => /budget is not fixed/i.test(q)), "Should flag unfixed budget in unclear");
+      assert(uncQuotes.some(q => /^gradually$/i.test(q)), "Should flag 'gradually' timing in unclear");
+
+      const analyzeSrc = fs.readFileSync(path.join(__dirname, "../api/analyze.js"), "utf8");
+      assert(/would be useful/i.test(analyzeSrc) && /preferably/i.test(analyzeSrc), "AI prompt must explicitly warn against confirming softened/hedged wishes");
+      assert.strictEqual(findVerifiedQuote("unquoted hallucination", hedgeSample), null, "Quote verifier behavior must remain strict");
+    });
   } finally {
     await new Promise(resolve => server.close(resolve));
   }
