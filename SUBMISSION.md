@@ -5,7 +5,7 @@
 - **Repository URL:** https://github.com/Nitish-Manikyam/briefready
 - **Access:** **No account or login required. Paste a request or click an example.**
 
-> **Deployment status note:** The latest app build (`c54057f`, including transient network retry `b62b6ef`, generalized rules `8b8b1a2`, and reply-preservation/focus fixes `f422c39`) is live on **https://briefready-orpin-mu.vercel.app/** (`/`, `/health` returning `{"ok":true,"service":"briefready","aiConfigured":true}`, and `/engine.js?v=11` verified HTTP `200`).
+> **Deployment status note:** The latest app build (`cfe803e`, adding browser 500 ms transient retry + server retry dedupe `17bf77c`, accessible one-line legend `#label-legend` `354da4f`, and the single general hedge/prompt tuning pass `cfe803e`) is live on **https://briefready-orpin-mu.vercel.app/** (`/`, `#label-legend`, `/health` returning `{"ok":true,"service":"briefready","aiConfigured":true}`, `/engine.js`, and Restaurant app `mode=ai` verified `200`, `6298 ms`, `0` failed quotes).
 
 ---
 
@@ -21,15 +21,15 @@
   - **Improvement 1 — Client reply re-check:**
     1. Pastes follow-up answers in **Client’s reply (optional)**, promotes clarified gaps into `Confirmed` with verbatim reply quotes, and keeps open gaps unresolved.
     2. Wraps reply text in `<client_reply>` against prompt injection and flags dual-verified conflicts in **Contradictions to resolve** (`Keep original` / `Use reply` — never silently merged).
-    3. **Status:** Implemented and verified in AI mode, rule fallback, `27/27` tests, and live deployment `c54057f`.
+    3. **Status:** Implemented and verified in AI mode, rule fallback, `30/30` tests, and live deployment `cfe803e`.
   - **Improvement 2 — Project-type-aware, prioritised questions:**
     1. Detects `6` project types (`website_portfolio`, `ecommerce`, `mobile_app`, `management_system`, `event_portal`, `other`) with manual `#ptype-select` override preserving reply state.
     2. Tailors missing checklists per type and sorts every question (`Blocker`, `Important`, `Nice to have`) with explicit text + WCAG AA contrast badges (`Round 1 (a)` quote pulsing spans request & reply).
-    3. **Status:** Implemented and verified in both live AI mode and rule-based fallback (`27/27` tests and live browser check on `c54057f`).
+    3. **Status:** Implemented and verified in both live AI mode and rule-based fallback (`30/30` tests and live deployment `cfe803e`).
   - **Improvement 3 — Measured accuracy on real requests:**
     1. Evaluation harness built (`tests/score-real.js`); evaluated on 8 synthetic English requests (`tests/synthetic-eval-requests.json`, `synth-eval-01`..`08`); real requests collected: `0` (`tests/real-requests.json` remains `[TODO]`).
-    2. Reports unclear recall and missing recall separately (not only the combined figure), plus confirmed grounding and vague/hedged false confirmations across AI and rules modes.
-    3. **Limits:** synthetic inputs, only `8` requests, labels partly AI-drafted (reviewed two entries each by the team), and the tuning group (`synth-eval-01`..`05`) was also scored alongside held-out `synth-eval-06`..`08`.
+    2. One tuning pass informed by `synth-eval-01`..`05` (`cfe803e`) cut false confirmations (`2 -> 0` AI, `4 -> 0` rules) on `01..05` and lifted unseen held-out (`06..08`) unclear recall (`50% -> 79%` AI, `7% -> 57%` rules) with `100%` verbatim grounding and `0` AI fallbacks across all 16 live calls (`8` baseline + `8` post-tuning).
+    3. **Limits:** synthetic inputs, only `8` requests, labels partly AI-drafted (reviewed two entries each by the team without changing labels), and `synth-eval-01`..`05` informed tuning; `tests/real-requests.json` stays `[TODO]`.
 - **Key Limitation:** Evaluation used `8` **SYNTHETIC** English team-written requests in `tests/synthetic-eval-requests.json` (plus earlier synthetic dev/tuning/sanity checks) while real anonymised client requests (`tests/real-requests.json`) remain `[TODO]` (real requests collected: `0`); only `8` synthetic requests were scored, labels were partly AI-drafted, unclear recall is low partly because many labelled `"unclear"` items are undecided decisions (`"not sure whether..."`) placed under `Missing`/`Questions` by rules mode, and heavy AI request bursts remain subject to Gemini free-tier limits (covered by automatic rule fallback).
 
 ---
@@ -52,7 +52,7 @@
   - **Rules mode (`recheckWithReply`):** Splits multi-part answers (`splitReplyClauses`, e.g., separating `"60 photos instead of 40"` from `"move launch before 25 January"`), strips prompt-injection lines (`PROMPT_INJECTION_RE`), extracts concrete facts/responsibilities with verbatim reply quotes, promotes answered `Unclear`/`Missing` topics into `Confirmed` (`source: "reply"`, tracked in `promotedFromReply`), keeps unanswered items open, and checks conservative conflicts (`detectRuleContradictions`) on numbers/counts, dates, prices/budgets, and platform swaps.
   - **AI mode (`api/analyze.js`):** Wraps reply text separately inside `<client_reply>...</client_reply>` untrusted data tags, uses `verifyItemSourceQuote` so every `source: "reply"` quote must appear verbatim (whitespace-normalized) inside `reply` (never hallucinated or misattributed from original text), and requires contradictions to carry verified verbatim quotes on **both** sides (`originalQuote` in `original`, `replyQuote` in `reply`) while excluding conflicting items from `confirmed` until resolved.
   - **Non-silent resolution UI (`Contradictions to resolve` + `resolveContradiction`):** Conflicts render side-by-side with **Keep original** and **Use reply** buttons; picking one updates `confirmed`, preserves quotes needed by other resolved conflicts, drops the resolved question, and updates `Draft brief`, `Deliverables checklist`, and highlighted quotes in **Original request** and **Client’s reply**.
-- **Live & local verification:** Proven across `27/27` automated checks in `tests/unit.js`, full interactive `webview_browser` desktop/mobile E2E checks (`http://127.0.0.1:3199/` with zero Gemini quota), live-AI tuning checks (`2183fc1` on 4 synthetic checks; `1ba98a0` on 6 additional synthetic checks), and live deployment checks on `c54057f` (conflict example verified in `AI draft` mode, reply + `#ptype-select` switch verified live in `AI draft` mode with `0` extra `/api/analyze` calls, and automatic fallback verified on transient connection reset).
+- **Live & local verification:** Proven across `30/30` automated checks in `tests/unit.js`, full interactive `webview_browser` desktop/mobile E2E checks (`http://127.0.0.1:3199/` with zero Gemini quota), live-AI tuning checks (`2183fc1` on 4 synthetic checks; `1ba98a0` on 6 additional synthetic checks), and live deployment checks on `c54057f` + `cfe803e` (conflict example verified in `AI draft` mode, reply + `#ptype-select` switch verified live in `AI draft` mode with `0` extra `/api/analyze` calls, Restaurant app verified in `AI draft` mode in `6298 ms` with `0` failed quotes, and automatic fallback verified on transient connection reset).
 
 ### Improvement 2: Project-type-aware, prioritised questions (`Blocker` / `Important` / `Nice to have`)
 **Status: Implemented and verified in both live AI mode (`2183fc1` on Vercel) and rule-based fallback (`public/engine.js`), plus UI override.**
@@ -67,7 +67,8 @@
   - **(a) Confirmed grounding:** verbatim quote count / total `confirmed`, plus expected concrete detail recall (`matchedConfirmed / expectedConfirmedTotal`).
   - **(b) Vague/hedged false confirmations:** whole-term detection counting how many labelled vague/hedged phrases wrongly entered `confirmed`.
   - **(c) Separate unclear & missing gap recall plus over-flagging:** `unclear` recall (`matchedUnclear / expectedUnclearTotal`) and `missing` recall (`matchedMissing / expectedMissingTotal`) reported separately (not only the combined gap figure), alongside unlabeled extra gap counts.
-- **Label review & dataset note:** The 8 requests (`synth-eval-01`..`08`) are **SYNTHETIC English evaluation requests written by the team** (not collected from clients, not translated, no external contributors or consent records). Labels were drafted by an AI assistant and reviewed by all four team members (two entries each, eight in total): Nitish A R checked that Confirmed items were supported by the client's words and that unclear items were separated; Prajwal Varma checked the correctness of the labels and whether quotes matched the requests; Kada Rohtih checked from the user's perspective that the labels were easy to understand; Prajwal K D checked that important requirements were identified and missing information was highlighted.
+- **Label review & dataset note:** The 8 requests (`synth-eval-01`..`08`) are **SYNTHETIC English evaluation requests written by the team** (not collected from clients, not translated, no external contributors or consent records). Labels were drafted by an AI assistant and reviewed by all four team members (two entries each, eight in total): Nitish A R checked that Confirmed items were supported by the client's words and that unclear items were separated; Prajwal Varma checked the correctness of the labels and whether quotes matched the requests; Kada Rohtih checked from the user's perspective that the labels were easy to understand; Prajwal K D checked that important requirements were identified and missing information was highlighted. Review did not modify the drafted labels.
+- **Tuning protocol & honest before/after summary:** Only `synth-eval-01`..`05` failure details were inspected to design one general hedge/meta-invitation tuning pass (`cfe803e`, leaving `findVerifiedQuote` / `verifyAnalysis` untouched); `synth-eval-06`..`08` remained held out and uninspected until after `cfe803e` was committed. Full split numbers (`Tuning 01–05` vs `Held-out 06–08`, baseline vs post-tuning in both `rules` and live `ai` modes) are recorded in **Testing Details -> Section 10** below.
 - **Why unclear recall differs from missing recall:** Unclear recall is low partly because many labelled `"unclear"` items are undecided decisions (`"not sure whether..."`, `"haven't decided whether..."`) that rules mode places under `Missing` or in `Questions` rather than `Unclear`.
 - **Limits:** Synthetic inputs, only 8 requests, labels partly AI-drafted, and the set used for tuning (`synth-eval-01`..`05`) was also used for scoring (reported separately from held-out `synth-eval-06`..`08`).
 - **Strict anti-fabrication behavior:** `isTodoEntry()` skips `[TODO]` template items; `npm run score:real` currently reports `No labelled real requests found yet (1 [TODO] placeholder(s) in real-requests.json). Skipping evaluation — 0 fabricated metrics reported.`
@@ -97,13 +98,17 @@ Every Round 3 change below is committed with real timestamps after `16 Dec 2026 
    - Executed [`tests/tuning-6.json`](tests/tuning-6.json) (`6` cases) live on `1ba98a0`, fixed general numeric unit-noun updates (`instead of`, `from X to Y`, `change X to Y`), passive responsibilities (`will be provided by`, `supplied by`), common asset nouns (`drawings`, `documents`, `spreadsheets`, `SKU sheet`, `logo`, `brand guidelines`, `content`), curly apostrophes, `"minimalist"`, and ambiguous project-type fallback (`"other"`), plus configured `"maxDuration": 30` in `vercel.json` after verifying Hobby function duration limits (`60s` standard / `300s` Fluid Compute in Vercel docs).
    - Added transient network-error single retry (`fetch failed`, `ECONNRESET`) within the `25s` budget (`b62b6ef`), Step 2 tuned general rules fixes (`8b8b1a2`: negated project-type exclusions, `<verb> <noun> from X to Y` updates, passive `copy and PDFs will be supplied by ...`, `promotedFromReply` deduplication), and fixed reply-state preservation across `#ptype-select` changes plus keyboard focus restoration after interactive re-renders (`f422c39`).
    - Verified `6000`-char single lines (`< 500 ms`), emoji-only strings, Devanagari non-English strings, and `15`-request concurrent HTTP bursts (`10` succeed, `5` cleanly return HTTP `429` JSON `rate_limited` with `Retry-After`).
+4. **Final Round 3 Polish, Legend & Hedge/Prompt Tuning (`17bf77c`..`cfe803e`):**
+   - Added single `500 ms` browser network-error retry + `X-BriefReady-Request-Id` / `X-BriefReady-Retry` server dedupe (`17bf77c`) so transient connection resets recover once without double-counting IP rate limits.
+   - Added accessible mobile-visible results legend (`#label-legend`) in `public/index.html` (`354da4f`) in direct response to the three-person usability test feedback.
+   - Applied one general tuning pass (`cfe803e`, informed only by `synth-eval-01`..`05`) in `public/engine.js` and `api/analyze.js` `SYSTEM_INSTRUCTION` so softened/hedged wishes (`would be good/useful/helpful/nice/great`, `nice to have`, `preferably`, `thinking about`, `open to`, `gradually`) and meta-invitations go to `Unclear` instead of `Confirmed` without changing quote verification.
 
 ---
 
 ## Testing Details (Real Executed Outputs)
 
 ### 1. Automated Unit & HTTP Integration Suite (`node tests/unit.js`)
-Executed cleanly in the current Round 3 codebase (**`27 passed, 0 failed`**):
+Executed cleanly in the current Round 3 codebase (**`30 passed, 0 failed`**):
 
 ```text
 PASS: Rule engine matches shared output schema and verbatim quotes on samples
@@ -133,8 +138,11 @@ PASS: Live-AI gap fixes: Rs.-dot from..to budgets, write-and-share copy responsi
 PASS: Generalized rules fixes & Vercel 30s config: unit-noun conflicts, passive assets with curly apostrophes, ambiguous portal -> other, and maxDuration=30
 PASS: POST /api/analyze retries once within 25s budget on transient network errors before falling back
 PASS: Tuned Step 2 rules fixes: negated project-type exclusion, <verb> <noun> from X to Y updates, and passive copy/PDFs supply
+PASS: Network resilience: browser retries once after ~500 ms on network error (not HTTP responses) and server avoids double-counting retries
+PASS: Results label legend is present near results, accessible, and visible on mobile
+PASS: General hedge tuning excludes soft wishes and meta-invitations from Confirmed without weakening verifier
 
-Unit/integration summary: 27 passed, 0 failed (total 27).
+Unit/integration summary: 30 passed, 0 failed (total 30).
 ```
 
 ### 2. Improvement 3 Real-Request Evaluation Runner (`node tests/score-real.js`)
@@ -214,11 +222,39 @@ Executed directly in the live browser against `https://briefready-orpin-mu.verce
 | **2. Re-check + type switch** (`mobile_app` + `"no fixed budget/deadline"` vs `"iOS only"`, `"Rs. 1,20,000"`, `"22 April"`, `"3 rounds"`) | `AI draft` (`HTTP 200`) | Detected `mobile_app` -> switched `#ptype-select` to `ecommerce` (`Changed from Mobile app`, `0` new API calls) | `3` conflicts (`Platform`, `Budget`, `Deadline`) + `2` promoted (`iOS only`, `3 rounds of revisions`) -> stayed intact after switch | Switching to `E-commerce` preserved `"From reply"` promotions & Draft brief values and expanded missing decisions from `5` to `14`; `0` console errors |
 | **3. Non-conflicting reply** (`restaurant` + `"Android and web only, budget is Rs. 80,000 fixed, 20 February, store owner will upload all menu photos"`) | `Rule-based draft (AI unavailable)` *(browser `net::ERR_CONNECTION_RESET` triggered fallback)* | `ecommerce` (`Detected automatically`) | `0` contradictions; `4` `From reply` promotions (`Android and web only`, `Rs. 80,000 fixed`, `20 February`, `menu photos` upload); `2` unclear (`modern`, `some AI features`) | Automatic fallback worked seamlessly with `0` console errors, `2` confirmed deliverables, and all `5` confirmed + `2` unclear quotes verbatim in input |
 
+### 10. Synthetic Evaluation Before-and-After Comparison (`tests/synthetic-eval-requests.json`, 8 Cases: AI vs Rules)
+Executed via `node tests/score-real.js --file=tests/synthetic-eval-requests.json --url=https://briefready-orpin-mu.vercel.app --delay=14500 --mode=both` before tuning (`13ed1ec` AI / `c05f0fd` rules) and after the single general tuning pass (`cfe803e`, committed at `12:03 IST` before the `1:00 PM IST` cutoff). **Explicitly:** only `synth-eval-01`..`05` failure details informed the general rules/prompt fixes in `cfe803e`, while `synth-eval-06`..`08` were held out and uninspected until after tuning. All `16` live AI calls (`8` baseline + `8` post-tuning) completed in `ai` mode with **`0` fallbacks** (`5284–7046 ms` baseline; `5119–21801 ms` post-tuning).
+
+#### Before vs. After Split Totals (Tuning `01–05` vs. Held-Out `06–08`)
+| Mode & Split (`synth-eval`) | Verbatim Grounding | Confirmed Recall | False Confirmations | Unclear Recall | Missing Recall | Combined Gaps | Unlabeled Extra Gaps |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **Rules Baseline — Tuning (`01–05`)** | `31/31 (100%)` | `25/27 (93%)` | `4` | `4/23 (17%)` | `28/29 (97%)` | `32/52 (62%)` | `27` |
+| **Rules Post-Tuning — Tuning (`01–05`)** *(informed `cfe803e`)* | `28/28 (100%)` | `26/27 (96%)` | `0` | `21/23 (91%)` | `28/29 (97%)` | `49/52 (94%)` | `28` |
+| **Rules Baseline — Held-out (`06–08`)** | `20/20 (100%)` | `18/19 (95%)` | `3` | `1/14 (7%)` | `17/20 (85%)` | `18/34 (53%)` | `15` |
+| **Rules Post-Tuning — Held-out (`06–08`)** *(unseen during tuning)* | `18/18 (100%)` | `18/19 (95%)` | `2` | `8/14 (57%)` | `18/20 (90%)` | `26/34 (76%)` | `13` |
+| **AI Baseline — Tuning (`01–05`)** | `34/34 (100%)` | `25/27 (93%)` | `2` | `20/23 (87%)` | `19/29 (66%)` | `39/52 (75%)` | `6` |
+| **AI Post-Tuning — Tuning (`01–05`)** *(informed `cfe803e`)* | `31/31 (100%)` | `26/27 (96%)` | `0` | `21/23 (91%)` | `17/29 (59%)` | `38/52 (73%)` | `7` |
+| **AI Baseline — Held-out (`06–08`)** | `24/24 (100%)` | `18/19 (95%)` | `1` | `7/14 (50%)` | `13/20 (65%)` | `20/34 (59%)` | `5` |
+| **AI Post-Tuning — Held-out (`06–08`)** *(unseen during tuning)* | `23/23 (100%)` | `18/19 (95%)` | `1` | `11/14 (79%)` | `14/20 (70%)` | `25/34 (74%)` | `3` |
+
+#### Per-Request Post-Tuning Results (`cfe803e`, AI vs. Rules Side-by-Side, `0` Fallbacks)
+| ID (`synth-eval`) | Live AI Mode & Latency | Grounded (AI / Rules) | Confirmed Match (AI / Rules) | False Conf (AI / Rules) | Unclear Recall (AI / Rules) | Missing Recall (AI / Rules) | Extra Gaps (AI / Rules) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `synth-eval-01` *(tuning)* | `ai, 7300 ms` | `5/5` / `3/3` | `5/5` / `4/5` | `0` / `0` | `5/5` / `5/5` | `3/5` / `5/5` | `1` / `4` |
+| `synth-eval-02` *(tuning)* | `ai, 5119 ms` | `7/7` / `7/7` | `5/6` / `6/6` | `0` / `0` | `3/4` / `4/4` | `2/6` / `6/6` | `2` / `7` |
+| `synth-eval-03` *(tuning)* | `ai, 6411 ms` | `7/7` / `5/5` | `4/4` / `4/4` | `0` / `0` | `3/4` / `3/4` | `3/5` / `5/5` | `3` / `7` |
+| `synth-eval-04` *(tuning)* | `ai, 5582 ms` | `6/6` / `6/6` | `6/6` / `6/6` | `0` / `0` | `5/5` / `5/5` | `4/6` / `5/6` | `1` / `3` |
+| `synth-eval-05` *(tuning)* | `ai, 18708 ms` | `6/6` / `7/7` | `6/6` / `6/6` | `0` / `0` | `5/5` / `4/5` | `5/7` / `7/7` | `0` / `7` |
+| `synth-eval-06` *(held-out)* | `ai, 6090 ms` | `8/8` / `7/7` | `6/6` / `6/6` | `0` / `1` | `4/4` / `2/4` | `5/7` / `7/7` | `2` / `3` |
+| `synth-eval-07` *(held-out)* | `ai, 21801 ms` | `7/7` / `6/6` | `6/6` / `6/6` | `0` / `1` | `4/5` / `3/5` | `5/6` / `6/6` | `1` / `4` |
+| `synth-eval-08` *(held-out)* | `ai, 18333 ms` | `8/8` / `5/5` | `6/7` / `6/7` | `1` / `0` | `3/5` / `3/5` | `4/7` / `5/7` | `0` / `6` |
+| **All 8 Post-Tuning** | `8/8 ai` (`0` fallback) | `54/54` (`100%`) / `46/46` (`100%`) | `44/46` (`96%`) / `44/46` (`96%`) | `1` / `2` | `32/37` (`86%`) / `29/37` (`78%`) | `31/49` (`63%`) / `46/49` (`94%`) | `10` / `41` |
+
 ---
 
 ## Completed Features Summary
 
-- **Completed Features List (all verified live on `c54057f`):**
+- **Completed Features List (all verified live on `cfe803e`):**
   - Project-type detection (`6` types) & manual override (`#ptype-select`) with type-specific scoping checklists in AI and fallback modes, preserving `hasReply` + contradictions and focus across type changes.
   - Priority-ranked questions (`Blocker`, `Important`, `Nice to have`) rendered with explicit text + WCAG AA contrast badges and sorted strictly by risk in UI and Markdown export.
   - Client reply re-check (`Client’s reply (optional)`) promoting clarified answers with verbatim reply quotes, keeping open ambiguities, wrapping reply text in `<client_reply>` against prompt injections, and pulsing promoted reply quotes.
