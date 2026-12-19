@@ -73,6 +73,7 @@ button:disabled{opacity:.65;cursor:not-allowed}
 .ptype-hint{font-size:.8125rem;color:var(--mute)}
 .bar{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-bottom:12px}
 .bar span{color:var(--mute);font-size:.875rem}
+.label-legend{margin:0 0 12px;font-size:.8125rem;line-height:1.45;color:var(--mute);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;overflow-wrap:anywhere}
 section.s{background:var(--card);border:1px solid var(--line);border-left-width:5px;border-radius:10px;padding:16px 18px;margin-bottom:14px}
 section.s h2{font:700 1.3125rem/1.2 Newsreader,Georgia,serif;margin:0 0 4px}
 section.s>p{margin:0 0 10px;color:var(--mute);font-size:.875rem}
@@ -415,6 +416,7 @@ const replyCountSuffix=replyPromotedCount>0?` (${replyPromotedCount} from reply)
 $("#out").innerHTML=`<div class="mode-wrap">${badgeHtml}</div>${reasonHtml}`
 +`<div class="ptype-bar"><label for="ptype-select">Project type</label><select id="ptype-select" aria-label="Project type">${typeOptions}</select><span id="ptype-hint" class="ptype-hint">${esc(typeHint)}</span></div>`
 +`<div class="bar"><span id="counts">${confirmed.length} confirmed${replyCountSuffix} · ${unclear.length} unclear · ${missing.length} missing</span><div class="row" style="margin:0"><button id="cp" class="go" type="button">Copy brief</button><button id="dl" type="button">Download .md</button></div></div>`
++`<p id="label-legend" class="label-legend" role="note" aria-label="Result label definitions">Confirmed = the client clearly said it. Unclear = the client mentioned it but the wording is vague or undecided. Missing = the client did not mention it at all.</p>`
 +conflictSec
 +`<section class="s k-b" data-k="b"><h2>Draft brief</h2><p>Built from confirmed details only. Unresolved fields stay marked To be confirmed.</p><ul>${B}</ul></section>`
 +sec("c","Confirmed requirements","The client stated these clearly. Edit anything that is wrong.","ul",C)

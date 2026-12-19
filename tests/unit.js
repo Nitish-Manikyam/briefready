@@ -1995,6 +1995,19 @@ async function main() {
         else process.env.GEMINI_API_KEY = prevKey;
       }
     });
+
+    await test("Results label legend is present near results, accessible, and visible on mobile", async () => {
+      const html = fs.readFileSync(path.join(__dirname, "../public/index.html"), "utf8");
+      const legendText =
+        "Confirmed = the client clearly said it. Unclear = the client mentioned it but the wording is vague or undecided. Missing = the client did not mention it at all.";
+      assert(html.includes(legendText), "index.html must include the exact one-line results legend text");
+      assert(html.includes('id="label-legend"') && html.includes('role="note"'), "Legend must expose semantic id and note role");
+      assert(!/\.label-legend[^}]*display\s*:\s*none/i.test(html), "Legend must remain visible on mobile and desktop");
+      const renderPos = html.indexOf("function render(");
+      const legendPos = html.indexOf('id="label-legend"');
+      const briefPos = html.indexOf('data-k="b"');
+      assert(renderPos > 0 && legendPos > renderPos && briefPos > legendPos, "Legend must render near the top of results before Draft brief");
+    });
   } finally {
     await new Promise(resolve => server.close(resolve));
   }
