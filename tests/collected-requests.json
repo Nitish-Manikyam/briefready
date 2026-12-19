@@ -1,0 +1,972 @@
+{
+  "_note": "Collected request dataset (8 entries collected from regional-language speakers and AI-translated into English; expected labels drafted by an AI assistant before viewing tool output; team review [TODO: confirm]). NOT synthetic and NOT replacing tests/real-requests.json [TODO].",
+  "_split": {
+    "tuningSet": [
+      "collected-01",
+      "collected-02",
+      "collected-03",
+      "collected-04",
+      "collected-05"
+    ],
+    "heldOutSet": [
+      "collected-06",
+      "collected-07",
+      "collected-08"
+    ]
+  },
+  "requests": [
+    {
+      "id": "collected-01",
+      "label": "Small clothing business website",
+      "source": "Collected from regional-language speakers; AI-translated into English; expected labels drafted by an AI assistant; team review: [TODO: confirm which entries were reviewed]",
+      "projectType": "website_portfolio",
+      "text": "Hi, I recently started a small clothing business and I'm looking to get a website developed. I want something modern and attractive, but not too complicated. Customers should be able to browse through the clothes and see their prices. It would be good if I could upload new products whenever I receive new stock. I also want a contact section where customers can reach me directly. I'm not sure whether I need a separate page for every category or if everything can be displayed together. The website should work properly on mobile phones because most of my customers use them. I would also like to include some photos of the products. I haven't decided on a particular colour combination yet. My budget is not fixed at the moment. Let me know what information you need from my side.",
+      "expected": {
+        "confirmedDetails": [
+          {
+            "label": "Website for a small clothing business",
+            "keywords": [
+              "website",
+              "clothing"
+            ],
+            "quote": "small clothing business"
+          },
+          {
+            "label": "Customers browse clothes and see prices",
+            "keywords": [
+              "browse",
+              "prices"
+            ],
+            "quote": "Customers should be able to browse through the clothes and see their prices"
+          },
+          {
+            "label": "Contact section",
+            "keywords": [
+              "contact"
+            ],
+            "quote": "I also want a contact section where customers can reach me directly"
+          },
+          {
+            "label": "Works on mobile phones",
+            "keywords": [
+              "mobile"
+            ],
+            "quote": "The website should work properly on mobile phones"
+          },
+          {
+            "label": "Product photos",
+            "keywords": [
+              "photos",
+              "products"
+            ],
+            "quote": "I would also like to include some photos of the products"
+          }
+        ],
+        "vagueOrHedged": [
+          "modern and attractive",
+          "not too complicated",
+          "It would be good if I could upload new products whenever I receive new stock",
+          "not sure whether I need a separate page for every category",
+          "My budget is not fixed at the moment"
+        ],
+        "unclearGaps": [
+          "modern and attractive",
+          "not too complicated",
+          "separate page for every category",
+          "budget is not fixed",
+          "colour combination"
+        ],
+        "missingGaps": [
+          {
+            "topic": "Deadline",
+            "keywords": [
+              "deadline",
+              "launch",
+              "timeline",
+              "date"
+            ]
+          },
+          {
+            "topic": "Hosting or domain",
+            "keywords": [
+              "hosting",
+              "domain"
+            ]
+          },
+          {
+            "topic": "Revisions",
+            "keywords": [
+              "revision",
+              "rounds"
+            ]
+          },
+          {
+            "topic": "Definition of done",
+            "keywords": [
+              "done",
+              "success",
+              "complete"
+            ]
+          },
+          {
+            "topic": "Content provided by",
+            "keywords": [
+              "content",
+              "product details",
+              "photos"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "collected-02",
+      "label": "College student management system",
+      "source": "Collected from regional-language speakers; AI-translated into English; expected labels drafted by an AI assistant; team review: [TODO: confirm which entries were reviewed]",
+      "projectType": "management_system",
+      "text": "We are a group of students working on a college project and need help developing a student management system. The main idea is to maintain student information digitally instead of using manual records. We want to include student registration, attendance tracking and marks management. There should be different access for students and administrators. Students should be able to check their attendance and academic details. The administrator should be able to add, update and remove student records. We are thinking about adding a login system as well. We haven't decided whether teachers should have separate accounts. The project needs to be demonstrated during our internal evaluation. We would prefer a simple interface that is easy to explain. We can discuss the remaining features once we know what is possible.",
+      "expected": {
+        "confirmedDetails": [
+          {
+            "label": "Student management system",
+            "keywords": [
+              "student management"
+            ],
+            "quote": "need help developing a student management system"
+          },
+          {
+            "label": "Registration, attendance and marks",
+            "keywords": [
+              "registration",
+              "attendance",
+              "marks"
+            ],
+            "quote": "student registration, attendance tracking and marks management"
+          },
+          {
+            "label": "Different access for students and administrators",
+            "keywords": [
+              "access",
+              "administrators"
+            ],
+            "quote": "There should be different access for students and administrators"
+          },
+          {
+            "label": "Students check attendance and academic details",
+            "keywords": [
+              "students",
+              "attendance"
+            ],
+            "quote": "Students should be able to check their attendance and academic details"
+          },
+          {
+            "label": "Administrator adds, updates and removes records",
+            "keywords": [
+              "administrator",
+              "records"
+            ],
+            "quote": "The administrator should be able to add, update and remove student records"
+          },
+          {
+            "label": "Demonstrated at an internal evaluation",
+            "keywords": [
+              "demonstrated",
+              "evaluation"
+            ],
+            "quote": "The project needs to be demonstrated during our internal evaluation"
+          }
+        ],
+        "vagueOrHedged": [
+          "We are thinking about adding a login system as well",
+          "We haven't decided whether teachers should have separate accounts",
+          "simple interface that is easy to explain",
+          "We can discuss the remaining features once we know what is possible"
+        ],
+        "unclearGaps": [
+          "thinking about adding a login system",
+          "separate accounts",
+          "simple interface",
+          "remaining features"
+        ],
+        "missingGaps": [
+          {
+            "topic": "Deadline",
+            "keywords": [
+              "deadline",
+              "evaluation date",
+              "date"
+            ]
+          },
+          {
+            "topic": "Platform",
+            "keywords": [
+              "platform",
+              "web",
+              "desktop"
+            ]
+          },
+          {
+            "topic": "Hosting",
+            "keywords": [
+              "hosting",
+              "where it runs"
+            ]
+          },
+          {
+            "topic": "Number of students or data volume",
+            "keywords": [
+              "how many",
+              "students",
+              "volume"
+            ]
+          },
+          {
+            "topic": "Definition of done",
+            "keywords": [
+              "done",
+              "success",
+              "complete"
+            ]
+          },
+          {
+            "topic": "Revisions",
+            "keywords": [
+              "revision",
+              "rounds"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "collected-03",
+      "label": "Personal portfolio website",
+      "source": "Collected from regional-language speakers; AI-translated into English; expected labels drafted by an AI assistant; team review: [TODO: confirm which entries were reviewed]",
+      "projectType": "website_portfolio",
+      "text": "I'm looking for someone to build a portfolio website for me. I'm currently applying for software development internships and want a place to showcase my work. The website should contain my introduction, technical skills, projects and contact information. I would like the design to be clean and professional rather than too colourful. Each project should have a short description and preferably a link to GitHub. It would be nice to have a downloadable resume option. I also want the website to look good on both laptops and mobile devices. I haven't prepared all the content yet, but I can provide it gradually. I'm not sure if I need animations or any special effects. I would like the website to load quickly. Please suggest what else would make it useful for recruiters.",
+      "expected": {
+        "confirmedDetails": [
+          {
+            "label": "Portfolio website for internship applications",
+            "keywords": [
+              "portfolio",
+              "internships"
+            ],
+            "quote": "build a portfolio website for me"
+          },
+          {
+            "label": "Introduction, skills, projects, contact",
+            "keywords": [
+              "introduction",
+              "skills",
+              "projects",
+              "contact"
+            ],
+            "quote": "introduction, technical skills, projects and contact information"
+          },
+          {
+            "label": "Short description per project",
+            "keywords": [
+              "project",
+              "description"
+            ],
+            "quote": "Each project should have a short description"
+          },
+          {
+            "label": "Looks good on laptops and mobile",
+            "keywords": [
+              "laptops",
+              "mobile"
+            ],
+            "quote": "I also want the website to look good on both laptops and mobile devices"
+          }
+        ],
+        "vagueOrHedged": [
+          "preferably a link to GitHub",
+          "It would be nice to have a downloadable resume option",
+          "clean and professional",
+          "I would like the website to load quickly",
+          "not sure if I need animations or any special effects",
+          "I can provide it gradually"
+        ],
+        "unclearGaps": [
+          "clean and professional",
+          "load quickly",
+          "animations or any special effects",
+          "provide it gradually"
+        ],
+        "missingGaps": [
+          {
+            "topic": "Deadline",
+            "keywords": [
+              "deadline",
+              "launch",
+              "date"
+            ]
+          },
+          {
+            "topic": "Budget",
+            "keywords": [
+              "budget",
+              "price",
+              "cost"
+            ]
+          },
+          {
+            "topic": "Hosting or domain",
+            "keywords": [
+              "hosting",
+              "domain"
+            ]
+          },
+          {
+            "topic": "Revisions",
+            "keywords": [
+              "revision",
+              "rounds"
+            ]
+          },
+          {
+            "topic": "Definition of done",
+            "keywords": [
+              "done",
+              "success",
+              "complete"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "collected-04",
+      "label": "Restaurant ordering website",
+      "source": "Collected from regional-language speakers; AI-translated into English; expected labels drafted by an AI assistant; team review: [TODO: confirm which entries were reviewed]",
+      "projectType": "ecommerce",
+      "text": "I own a small restaurant and want to start accepting orders through a website. Customers should be able to view the menu and select the food they want. I would like them to add multiple items to a cart before placing an order. It should also show the total price clearly. Online payment would be useful, but I'm open to starting with cash on delivery. I want to receive notifications whenever someone places an order. It would be helpful if I could update menu items and prices myself. We also need to display our restaurant address and contact number. I'm not sure whether delivery tracking is necessary for the first version. The website should be simple enough for customers of all age groups. I would like to understand the approximate development cost before proceeding.",
+      "expected": {
+        "confirmedDetails": [
+          {
+            "label": "Accept orders through a website",
+            "keywords": [
+              "orders",
+              "website"
+            ],
+            "quote": "start accepting orders through a website"
+          },
+          {
+            "label": "View menu and select food",
+            "keywords": [
+              "menu",
+              "select"
+            ],
+            "quote": "Customers should be able to view the menu and select the food they want"
+          },
+          {
+            "label": "Cart with multiple items",
+            "keywords": [
+              "cart",
+              "items"
+            ],
+            "quote": "add multiple items to a cart before placing an order"
+          },
+          {
+            "label": "Show total price clearly",
+            "keywords": [
+              "total",
+              "price"
+            ],
+            "quote": "It should also show the total price clearly"
+          },
+          {
+            "label": "Order notifications to the owner",
+            "keywords": [
+              "notifications",
+              "order"
+            ],
+            "quote": "I want to receive notifications whenever someone places an order"
+          },
+          {
+            "label": "Display address and contact number",
+            "keywords": [
+              "address",
+              "contact"
+            ],
+            "quote": "We also need to display our restaurant address and contact number"
+          }
+        ],
+        "vagueOrHedged": [
+          "Online payment would be useful",
+          "I'm open to starting with cash on delivery",
+          "It would be helpful if I could update menu items and prices myself",
+          "not sure whether delivery tracking is necessary for the first version",
+          "simple enough for customers of all age groups"
+        ],
+        "unclearGaps": [
+          "Online payment",
+          "open to starting with cash on delivery",
+          "update menu items and prices myself",
+          "delivery tracking",
+          "simple enough"
+        ],
+        "missingGaps": [
+          {
+            "topic": "Deadline",
+            "keywords": [
+              "deadline",
+              "launch",
+              "date"
+            ]
+          },
+          {
+            "topic": "Budget",
+            "keywords": [
+              "budget",
+              "price",
+              "cost"
+            ]
+          },
+          {
+            "topic": "Notification channel",
+            "keywords": [
+              "notification",
+              "email",
+              "sms",
+              "whatsapp"
+            ]
+          },
+          {
+            "topic": "Hosting or domain",
+            "keywords": [
+              "hosting",
+              "domain"
+            ]
+          },
+          {
+            "topic": "Content provided by",
+            "keywords": [
+              "menu",
+              "photos",
+              "content"
+            ]
+          },
+          {
+            "topic": "Definition of done",
+            "keywords": [
+              "done",
+              "success",
+              "complete"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "collected-05",
+      "label": "Social media management dashboard",
+      "source": "Collected from regional-language speakers; AI-translated into English; expected labels drafted by an AI assistant; team review: [TODO: confirm which entries were reviewed]",
+      "projectType": "other",
+      "text": "I run a small digital marketing agency and need a dashboard to manage our social media activities. Currently, we handle multiple clients and it becomes difficult to track everything. I want a single place where we can manage their content schedules. It would be useful to have a calendar showing upcoming posts. Our team should be able to add captions and upload images for each scheduled post. I also want to know which team member is responsible for a particular task. It would be great if clients could review the content before it gets published. I'm interested in analytics, but I don't know how much data can realistically be collected. We mainly work with Instagram and Facebook. I haven't decided whether automated posting should be included immediately. The dashboard should be accessible to multiple team members. Please suggest a practical first version instead of including too many features.",
+      "expected": {
+        "confirmedDetails": [
+          {
+            "label": "Dashboard to manage social media activities",
+            "keywords": [
+              "dashboard",
+              "social media"
+            ],
+            "quote": "need a dashboard to manage our social media activities"
+          },
+          {
+            "label": "Single place for content schedules",
+            "keywords": [
+              "single place",
+              "schedules"
+            ],
+            "quote": "I want a single place where we can manage their content schedules"
+          },
+          {
+            "label": "Team adds captions and uploads images",
+            "keywords": [
+              "captions",
+              "images"
+            ],
+            "quote": "Our team should be able to add captions and upload images for each scheduled post"
+          },
+          {
+            "label": "Know who is responsible for a task",
+            "keywords": [
+              "responsible",
+              "team member"
+            ],
+            "quote": "I also want to know which team member is responsible for a particular task"
+          },
+          {
+            "label": "Instagram and Facebook",
+            "keywords": [
+              "instagram",
+              "facebook"
+            ],
+            "quote": "We mainly work with Instagram and Facebook"
+          },
+          {
+            "label": "Accessible to multiple team members",
+            "keywords": [
+              "multiple team members"
+            ],
+            "quote": "The dashboard should be accessible to multiple team members"
+          }
+        ],
+        "vagueOrHedged": [
+          "It would be useful to have a calendar showing upcoming posts",
+          "It would be great if clients could review the content before it gets published",
+          "I'm interested in analytics, but I don't know how much data can realistically be collected",
+          "I haven't decided whether automated posting should be included immediately",
+          "a practical first version instead of including too many features"
+        ],
+        "unclearGaps": [
+          "calendar showing upcoming posts",
+          "clients could review the content",
+          "analytics",
+          "automated posting",
+          "practical first version"
+        ],
+        "missingGaps": [
+          {
+            "topic": "Deadline",
+            "keywords": [
+              "deadline",
+              "launch",
+              "date"
+            ]
+          },
+          {
+            "topic": "Budget",
+            "keywords": [
+              "budget",
+              "price",
+              "cost"
+            ]
+          },
+          {
+            "topic": "Number of clients and users",
+            "keywords": [
+              "how many",
+              "clients",
+              "users"
+            ]
+          },
+          {
+            "topic": "Roles and permissions",
+            "keywords": [
+              "roles",
+              "permissions",
+              "login"
+            ]
+          },
+          {
+            "topic": "Hosting",
+            "keywords": [
+              "hosting"
+            ]
+          },
+          {
+            "topic": "Definition of done",
+            "keywords": [
+              "done",
+              "success",
+              "complete"
+            ]
+          },
+          {
+            "topic": "Revisions",
+            "keywords": [
+              "revision",
+              "rounds"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "collected-06",
+      "label": "Event registration platform",
+      "source": "Collected from regional-language speakers; AI-translated into English; expected labels drafted by an AI assistant; team review: [TODO: confirm which entries were reviewed]",
+      "projectType": "event_portal",
+      "text": "We are organising a technical event at our college and need a website for registrations. Students should be able to view the event details and register online. We have several events planned, including coding competitions and workshops. Each event should have its own registration information. We need to collect participant names, email addresses and college details. It would be useful to limit registrations once an event reaches its capacity. We also want an admin page to view the registered participants. A confirmation message should be displayed after registration. We might need downloadable participant lists in Excel format. I'm not sure whether email confirmation is necessary. The website should be ready before our event promotions begin. We expect students from other colleges to participate as well.",
+      "expected": {
+        "confirmedDetails": [
+          {
+            "label": "Website for event registrations",
+            "keywords": [
+              "website",
+              "registrations"
+            ],
+            "quote": "need a website for registrations"
+          },
+          {
+            "label": "View event details and register online",
+            "keywords": [
+              "event details",
+              "register"
+            ],
+            "quote": "Students should be able to view the event details and register online"
+          },
+          {
+            "label": "Each event has its own registration information",
+            "keywords": [
+              "each event",
+              "registration"
+            ],
+            "quote": "Each event should have its own registration information"
+          },
+          {
+            "label": "Collect names, emails, college details",
+            "keywords": [
+              "names",
+              "email",
+              "college"
+            ],
+            "quote": "We need to collect participant names, email addresses and college details"
+          },
+          {
+            "label": "Admin page to view participants",
+            "keywords": [
+              "admin",
+              "participants"
+            ],
+            "quote": "We also want an admin page to view the registered participants"
+          },
+          {
+            "label": "Confirmation message after registration",
+            "keywords": [
+              "confirmation message"
+            ],
+            "quote": "A confirmation message should be displayed after registration"
+          }
+        ],
+        "vagueOrHedged": [
+          "It would be useful to limit registrations once an event reaches its capacity",
+          "We might need downloadable participant lists in Excel format",
+          "I'm not sure whether email confirmation is necessary",
+          "The website should be ready before our event promotions begin"
+        ],
+        "unclearGaps": [
+          "limit registrations",
+          "downloadable participant lists",
+          "email confirmation",
+          "before our event promotions begin"
+        ],
+        "missingGaps": [
+          {
+            "topic": "Deadline (exact date)",
+            "keywords": [
+              "deadline",
+              "date",
+              "launch"
+            ]
+          },
+          {
+            "topic": "Budget",
+            "keywords": [
+              "budget",
+              "price",
+              "cost"
+            ]
+          },
+          {
+            "topic": "Capacity numbers",
+            "keywords": [
+              "capacity",
+              "how many",
+              "limit"
+            ]
+          },
+          {
+            "topic": "Hosting or domain",
+            "keywords": [
+              "hosting",
+              "domain"
+            ]
+          },
+          {
+            "topic": "Payment or free entry",
+            "keywords": [
+              "payment",
+              "fee",
+              "free"
+            ]
+          },
+          {
+            "topic": "Definition of done",
+            "keywords": [
+              "done",
+              "success",
+              "complete"
+            ]
+          },
+          {
+            "topic": "Revisions",
+            "keywords": [
+              "revision",
+              "rounds"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "collected-07",
+      "label": "Online learning platform",
+      "source": "Collected from regional-language speakers; AI-translated into English; expected labels drafted by an AI assistant; team review: [TODO: confirm which entries were reviewed]",
+      "projectType": "other",
+      "text": "I want to develop a basic online learning platform for students who want to learn programming. The platform should contain different courses arranged by topic and difficulty level. Students should be able to create accounts and track their learning progress. Each course should contain lessons and some practice questions. I would also like to include short quizzes after certain lessons. There should be an administrator who can add or edit course materials. I haven't decided whether video hosting should be integrated or whether we should use external video links. It would be useful to show students how much of a course they have completed. I may introduce paid courses in the future, but that is not required immediately. The interface should be beginner-friendly. I want to start with a working version and add advanced features later. Please let me know how you would approach this project.",
+      "expected": {
+        "confirmedDetails": [
+          {
+            "label": "Basic online learning platform for programming",
+            "keywords": [
+              "learning platform",
+              "programming"
+            ],
+            "quote": "develop a basic online learning platform for students who want to learn programming"
+          },
+          {
+            "label": "Courses by topic and difficulty",
+            "keywords": [
+              "courses",
+              "topic",
+              "difficulty"
+            ],
+            "quote": "different courses arranged by topic and difficulty level"
+          },
+          {
+            "label": "Accounts and progress tracking",
+            "keywords": [
+              "accounts",
+              "progress"
+            ],
+            "quote": "Students should be able to create accounts and track their learning progress"
+          },
+          {
+            "label": "Lessons and practice questions",
+            "keywords": [
+              "lessons",
+              "practice"
+            ],
+            "quote": "Each course should contain lessons and some practice questions"
+          },
+          {
+            "label": "Quizzes after certain lessons",
+            "keywords": [
+              "quizzes"
+            ],
+            "quote": "I would also like to include short quizzes after certain lessons"
+          },
+          {
+            "label": "Administrator manages course materials",
+            "keywords": [
+              "administrator",
+              "course materials"
+            ],
+            "quote": "There should be an administrator who can add or edit course materials"
+          }
+        ],
+        "vagueOrHedged": [
+          "haven't decided whether video hosting should be integrated",
+          "It would be useful to show students how much of a course they have completed",
+          "I may introduce paid courses in the future",
+          "The interface should be beginner-friendly",
+          "start with a working version and add advanced features later"
+        ],
+        "unclearGaps": [
+          "video hosting",
+          "paid courses",
+          "beginner-friendly",
+          "basic",
+          "advanced features"
+        ],
+        "missingGaps": [
+          {
+            "topic": "Deadline",
+            "keywords": [
+              "deadline",
+              "launch",
+              "date"
+            ]
+          },
+          {
+            "topic": "Budget",
+            "keywords": [
+              "budget",
+              "price",
+              "cost"
+            ]
+          },
+          {
+            "topic": "Course content provided by",
+            "keywords": [
+              "content",
+              "who writes",
+              "course materials"
+            ]
+          },
+          {
+            "topic": "Hosting",
+            "keywords": [
+              "hosting"
+            ]
+          },
+          {
+            "topic": "Definition of done",
+            "keywords": [
+              "done",
+              "success",
+              "complete"
+            ]
+          },
+          {
+            "topic": "Revisions",
+            "keywords": [
+              "revision",
+              "rounds"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "collected-08",
+      "label": "Inventory management application",
+      "source": "Collected from regional-language speakers; AI-translated into English; expected labels drafted by an AI assistant; team review: [TODO: confirm which entries were reviewed]",
+      "projectType": "management_system",
+      "text": "I manage a small wholesale shop and currently maintain most of my stock information in notebooks and spreadsheets. I want an application that makes inventory management easier. It should allow me to add new products and update their quantities. Whenever a sale happens, the available stock should be reduced. I would also like to see which products are running low. A search option would be helpful because we have many different products. I need to maintain basic supplier information as well. It would be useful to generate a report showing the current stock. I'm not sure whether billing should be included in the same application. Only a few employees will be using the system. I would prefer something simple that doesn't require technical knowledge to operate. It should also protect the records from accidental deletion. We can discuss additional features after seeing the initial version.",
+      "expected": {
+        "confirmedDetails": [
+          {
+            "label": "Inventory management application",
+            "keywords": [
+              "inventory",
+              "application"
+            ],
+            "quote": "an application that makes inventory management easier"
+          },
+          {
+            "label": "Add products and update quantities",
+            "keywords": [
+              "add",
+              "quantities"
+            ],
+            "quote": "add new products and update their quantities"
+          },
+          {
+            "label": "Stock reduces after a sale",
+            "keywords": [
+              "sale",
+              "stock"
+            ],
+            "quote": "Whenever a sale happens, the available stock should be reduced"
+          },
+          {
+            "label": "See products running low",
+            "keywords": [
+              "low"
+            ],
+            "quote": "I would also like to see which products are running low"
+          },
+          {
+            "label": "Basic supplier information",
+            "keywords": [
+              "supplier"
+            ],
+            "quote": "I need to maintain basic supplier information as well"
+          },
+          {
+            "label": "Few employees use it",
+            "keywords": [
+              "employees"
+            ],
+            "quote": "Only a few employees will be using the system"
+          },
+          {
+            "label": "Protect against accidental deletion",
+            "keywords": [
+              "deletion"
+            ],
+            "quote": "It should also protect the records from accidental deletion"
+          }
+        ],
+        "vagueOrHedged": [
+          "A search option would be helpful",
+          "It would be useful to generate a report showing the current stock",
+          "not sure whether billing should be included",
+          "something simple that doesn't require technical knowledge",
+          "We can discuss additional features after seeing the initial version"
+        ],
+        "unclearGaps": [
+          "search option",
+          "generate a report",
+          "billing",
+          "something simple",
+          "additional features"
+        ],
+        "missingGaps": [
+          {
+            "topic": "Deadline",
+            "keywords": [
+              "deadline",
+              "launch",
+              "date"
+            ]
+          },
+          {
+            "topic": "Budget",
+            "keywords": [
+              "budget",
+              "price",
+              "cost"
+            ]
+          },
+          {
+            "topic": "Platform",
+            "keywords": [
+              "platform",
+              "desktop",
+              "web",
+              "mobile"
+            ]
+          },
+          {
+            "topic": "Data migration from notebooks and spreadsheets",
+            "keywords": [
+              "migrate",
+              "import",
+              "existing data"
+            ]
+          },
+          {
+            "topic": "Number of products",
+            "keywords": [
+              "how many products",
+              "volume"
+            ]
+          },
+          {
+            "topic": "Definition of done",
+            "keywords": [
+              "done",
+              "success",
+              "complete"
+            ]
+          },
+          {
+            "topic": "Revisions",
+            "keywords": [
+              "revision",
+              "rounds"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
