@@ -151,7 +151,7 @@ mark.pulse{box-shadow:0 0 0 2px var(--ink)}
 </div>
 <div class="row"><button class="go" id="recheck" type="button">Re-check with reply</button><button id="reply-sample" type="button">Try reply example</button><button id="reply-conflict" type="button" title="Fill both Request and Client reply boxes with the photography portfolio conflict example">Try conflict example (both boxes)</button></div>
 </div>
-<div id="loading-note" class="loading-note" role="status" aria-live="polite" hidden><span class="spinner" aria-hidden="true"></span><span>Analysis in progress — reviewing with AI (may take up to 25 seconds; automatic fallback ready if needed)…</span></div>
+<div id="loading-note" class="loading-note" role="status" aria-live="polite" hidden><span class="spinner" aria-hidden="true"></span><span id="loading-text">Analysis in progress — reviewing with AI (may take up to 25 seconds; automatic fallback ready if needed)…</span></div>
 <p class="privacy">No account or login required. Requests are sent to the Gemini API to draft the brief (with verified verbatim quotes and a local rule-based fallback) and are not stored by BriefReady.</p>
 <noscript><div class="noscript-note">JavaScript is turned off in your browser. Enable JavaScript to draft briefs, edit sections, and export Markdown.</div></noscript>
 </div>
@@ -160,7 +160,10 @@ mark.pulse{box-shadow:0 0 0 2px var(--ink)}
 <div class="toast" id="toast" role="status"></div>
 <script src="./engine.js?v=11"></script>
 <script>
-const MIN_CHARS=15,MAX_CHARS=6000,API_TIMEOUT_MS=27000;
+const MIN_CHARS=15,MAX_CHARS=6000,API_TIMEOUT_MS=27000,NETWORK_RETRY_DELAY_MS=500;
+const DEFAULT_LOADING_MSG="Analysis in progress — reviewing with AI (may take up to 25 seconds; automatic fallback ready if needed)…";
+const REPLY_LOADING_MSG="Re-checking reply with AI (may take up to 25 seconds; automatic fallback ready if needed)…";
+const RETRY_LOADING_MSG="Network connection interrupted — retrying AI request once (within 25 seconds; automatic fallback ready)…";
 const EMPTY_GUIDE_HTML='<div class="panel empty"><h2>Ready in 3 quick steps</h2><p style="margin:0">Turn a messy message into a verified, editable brief.</p><ol><li><strong>Paste a request</strong> on the left or click <em>Restaurant app</em> / <em>Portfolio site</em>.</li><li><strong>Review verified facts</strong> &mdash; confirmed quotes, unclear phrasing, missing decisions sorted by <em>Blocker</em> / <em>Important</em> / <em>Nice to have</em>, and a <em>Draft brief</em> where unconfirmed fields read <em>To be confirmed</em>.</li><li><strong>Edit &amp; export</strong> any line inline, adjust the detected project type, or paste a client reply to re-check and export Markdown.</li></ol></div>';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s||"").replace(/[&<>'"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -213,6 +216,11 @@ if(rTrimmedLen>0||rLen===0)setReplyError("");
 return {raw,trimmed:raw.trim(),len,trimmedLen,over,replyRaw:rRaw,replyTrimmed:rRaw.trim(),replyOver:rOver};
 }
 
+function setLoadingNoteText(msg){
+const el=$("#loading-text");
+if(el)el.textContent=msg||DEFAULT_LOADING_MSG;
+}
+
 function setLoading(busy,mode="request"){
 isDrafting=busy;
 const goBtn=$("#go"),recheckBtn=$("#recheck");
@@ -225,6 +233,7 @@ if(recheckBtn){
   recheckBtn.setAttribute("aria-busy",busy&&mode==="reply"?"true":"false");
   recheckBtn.textContent=busy&&mode==="reply"?"Re-checking reply…":"Re-check with reply";
 }
+setLoadingNoteText(mode==="reply"?REPLY_LOADING_MSG:DEFAULT_LOADING_MSG);
 if(loadingNote)loadingNote.hidden=!busy;
 $("#s1").disabled=busy;
 $("#s2").disabled=busy;
@@ -516,14 +525,45 @@ a.remove();
 }
 }
 
-async function fetchAnalysis(text,reply,signal){
+function makeClientRequestId(){
+try{if(typeof crypto!=="undefined"&&typeof crypto.randomUUID==="function")return crypto.randomUUID();}catch{}
+return `br-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,10)}`;
+}
+
+async function fetchAnalysis(text,reply,signal,onRetry){
 const payload=reply?{text,reply}:{text};
-const res=await fetch("/api/analyze",{
+const requestId=makeClientRequestId();
+const attemptPost=isRetry=>{
+const headers={"Content-Type":"application/json","X-BriefReady-Request-Id":requestId};
+if(isRetry)headers["X-BriefReady-Retry"]="1";
+return fetch("/api/analyze",{
 method:"POST",
-headers:{"Content-Type":"application/json"},
+headers,
 body:JSON.stringify(payload),
 signal
 });
+};
+let res;
+try{
+res=await attemptPost(false);
+}catch(err){
+if((signal&&signal.aborted)||(err&&err.name==="AbortError"))throw err;
+if(typeof onRetry==="function")onRetry();
+await new Promise((resolve,reject)=>{
+if(signal&&signal.aborted)return reject(new DOMException("Aborted","AbortError"));
+const timer=setTimeout(()=>{
+if(signal)signal.removeEventListener("abort",onAbort);
+resolve();
+},NETWORK_RETRY_DELAY_MS);
+const onAbort=()=>{
+clearTimeout(timer);
+reject(new DOMException("Aborted","AbortError"));
+};
+if(signal)signal.addEventListener("abort",onAbort,{once:true});
+});
+if(signal&&signal.aborted)throw new DOMException("Aborted","AbortError");
+res=await attemptPost(true);
+}
 let data=null;
 try{data=await res.json()}catch{}
 if(res.status===400||res.status===413){
@@ -598,7 +638,7 @@ try{
 let result=null;
 let fallbackMeta={};
 try{
-const outcome=await fetchAnalysis(t,replyText,controller.signal);
+const outcome=await fetchAnalysis(t,replyText,controller.signal,()=>setLoadingNoteText(RETRY_LOADING_MSG));
 result=outcome.result;
 if(!result&&outcome.fallbackReason){
   fallbackMeta={reason:outcome.fallbackReason,retryAfterSec:outcome.retryAfterSec};

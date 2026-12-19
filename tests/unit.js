@@ -4,6 +4,7 @@ const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
 const http = require("http");
+const vm = require("vm");
 const {
   SAMPLES,
   REPLY_SAMPLES,
@@ -1795,6 +1796,204 @@ async function main() {
       assert.strictEqual(switchedReplyType.hasReply, true, "applyProjectType must preserve hasReply in rules mode");
       assert.strictEqual(switchedReplyType.projectType, "ecommerce");
       assert(switchedReplyType.contradictions.every(c => c.resolution === "resolved_reply"), "applyProjectType must preserve contradiction resolutions");
+    });
+
+    await test("Network resilience: browser retries once after ~500 ms on network error (not HTTP responses) and server avoids double-counting retries", async () => {
+      // 1. Verify exact browser script fetchAnalysis retry behavior via vm sandbox
+      const html = fs.readFileSync(path.join(__dirname, "../public/index.html"), "utf8");
+      const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
+      assert(scriptMatch, "Expected inline script in public/index.html");
+
+      const makeDummyEl = () => ({
+        value: "",
+        textContent: "",
+        innerHTML: "",
+        disabled: false,
+        hidden: true,
+        open: false,
+        classList: { toggle() {}, add() {}, remove() {} },
+        setAttribute() {},
+        addEventListener() {},
+        focus() {}
+      });
+      const els = new Map();
+      const fakeDoc = {
+        querySelector: sel => {
+          if (!els.has(sel)) els.set(sel, makeDummyEl());
+          return els.get(sel);
+        },
+        querySelectorAll: () => [],
+        addEventListener() {}
+      };
+
+      const fetchCalls = [];
+      let nextImpl = async () => ({ ok: true, status: 200, headers: { get: () => null }, json: async () => ({}) });
+      const ctx = vm.createContext({
+        document: fakeDoc,
+        window: { addEventListener() {}, innerWidth: 1200, confirm: () => true },
+        localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+        crypto: { randomUUID: () => "11111111-2222-4333-8444-555555555555" },
+        AbortController,
+        DOMException,
+        setTimeout,
+        clearTimeout,
+        Date,
+        Map,
+        Set,
+        Array,
+        Object,
+        Number,
+        String,
+        Boolean,
+        Promise,
+        RegExp,
+        Error,
+        Math,
+        JSON,
+        SAMPLES: { s1: "s1", s2: "s2" },
+        REPLY_SAMPLES: { s1: "r1", s2: "r2", conflict: "rc" },
+        PROJECT_TYPES: [{ id: "other", label: "Other" }],
+        getProjectTypeLabel: () => "Other",
+        detectProjectType: () => "other",
+        analyse: () => ({ confirmed: [], unclear: [], missing: [], deliverables: [], questions: [], mode: "rules" }),
+        fetch: (url, opts) => {
+          fetchCalls.push({ url, opts, at: Date.now() });
+          return nextImpl(url, opts);
+        }
+      });
+      vm.runInContext(scriptMatch[1], ctx);
+
+      // 1a. Draft call network error (e.g. ERR_CONNECTION_RESET) waits ~500 ms, notifies UI, and retries once with same Request-Id
+      let attempts = 0;
+      let retryBannerTriggered = false;
+      nextImpl = async () => {
+        attempts++;
+        if (attempts === 1) throw new TypeError("Failed to fetch");
+        return {
+          ok: true,
+          status: 200,
+          headers: { get: () => null },
+          json: async () => ({
+            confirmed: [{ text: "Website build", quote: "Need a clean website" }],
+            unclear: [],
+            missing: [],
+            mode: "ai"
+          })
+        };
+      };
+      const netOutcome = await ctx.fetchAnalysis(
+        "Need a clean website for my studio",
+        "",
+        new AbortController().signal,
+        () => { retryBannerTriggered = true; }
+      );
+      assert.strictEqual(fetchCalls.length, 2, "Network error should retry POST once");
+      assert.strictEqual(retryBannerTriggered, true, "Loading message callback must fire on network retry");
+      assert(fetchCalls[1].at - fetchCalls[0].at >= 430, "Browser retry must wait roughly 500 ms before retrying");
+      assert.strictEqual(fetchCalls[0].opts.headers["X-BriefReady-Request-Id"], fetchCalls[1].opts.headers["X-BriefReady-Request-Id"]);
+      assert.strictEqual(fetchCalls[0].opts.headers["X-BriefReady-Retry"], undefined);
+      assert.strictEqual(fetchCalls[1].opts.headers["X-BriefReady-Retry"], "1");
+      assert.strictEqual(netOutcome.result.mode, "ai");
+
+      // 1b. Re-check call also retries once on network error
+      fetchCalls.length = 0;
+      attempts = 0;
+      const replyNetOutcome = await ctx.fetchAnalysis(
+        "Need a clean website for my studio",
+        "Budget is Rs. 20,000 fixed",
+        new AbortController().signal,
+        () => {}
+      );
+      assert.strictEqual(fetchCalls.length, 2, "Re-check network error should also retry POST once");
+      assert.strictEqual(replyNetOutcome.result.mode, "ai");
+
+      // 1c. HTTP responses (429, 500, etc.) must NEVER retry
+      for (const status of [429, 500, 503]) {
+        fetchCalls.length = 0;
+        nextImpl = async () => ({
+          ok: false,
+          status,
+          headers: { get: () => null },
+          json: async () => ({ error: "ai_unavailable", reason: status === 429 ? "rate_limited" : "upstream_error" })
+        });
+        const httpOutcome = await ctx.fetchAnalysis("Need a clean website for my studio", "", new AbortController().signal, () => {
+          throw new Error("HTTP error response must never trigger retry callback");
+        });
+        assert.strictEqual(fetchCalls.length, 1, `HTTP ${status} must not be retried`);
+        assert.strictEqual(httpOutcome.result, null);
+      }
+
+      // 2. Server rate limiter deduplicates one retry per X-BriefReady-Request-Id and resists replay bypass
+      ipWindows.clear();
+      const prevKey = process.env.GEMINI_API_KEY;
+      const prevFetch = global.fetch;
+      process.env.GEMINI_API_KEY = "test-mock-key-not-real";
+      global.fetch = async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [{
+            content: {
+              parts: [{
+                text: JSON.stringify({
+                  projectType: "website_portfolio",
+                  confirmed: [{ text: "Need a 3-page site", quote: "Need a 3-page site" }],
+                  unclear: [],
+                  missing: [],
+                  deliverables: [],
+                  questions: []
+                })
+              }]
+            }
+          }]
+        })
+      });
+
+      try {
+        const ip = "203.0.113.77";
+        const body = { text: "Need a 3-page site for our photo studio with gallery." };
+        // Use 9 regular distinct requests
+        for (let i = 0; i < 9; i++) {
+          const r = await request(server, "POST", "/api/analyze", body, {
+            "x-forwarded-for": ip,
+            "x-briefready-request-id": `req-regular-${i}`
+          });
+          assert.strictEqual(r.status, 200);
+        }
+        // 10th distinct request succeeds
+        const tenth = await request(server, "POST", "/api/analyze", body, {
+          "x-forwarded-for": ip,
+          "x-briefready-request-id": "req-drop-tenth-10"
+        });
+        assert.strictEqual(tenth.status, 200);
+
+        // One network retry using the 10th request's ID does NOT double-count or trigger 429
+        const retriedTenth = await request(server, "POST", "/api/analyze", body, {
+          "x-forwarded-for": ip,
+          "x-briefready-request-id": "req-drop-tenth-10",
+          "x-briefready-retry": "1"
+        });
+        assert.strictEqual(retriedTenth.status, 200, "First retry with matching Request-Id must not be double-counted as 11th request");
+
+        // Second replay of the SAME Request-Id must be treated as a new call and blocked at 429
+        const replayAbuse = await request(server, "POST", "/api/analyze", body, {
+          "x-forwarded-for": ip,
+          "x-briefready-request-id": "req-drop-tenth-10",
+          "x-briefready-retry": "1"
+        });
+        assert.strictEqual(replayAbuse.status, 429, "Duplicate replay of same Request-Id must not bypass rate limit");
+
+        // Distinct 11th request is also blocked at 429
+        const eleventh = await request(server, "POST", "/api/analyze", body, {
+          "x-forwarded-for": ip,
+          "x-briefready-request-id": "req-distinct-eleven"
+        });
+        assert.strictEqual(eleventh.status, 429);
+      } finally {
+        global.fetch = prevFetch;
+        if (prevKey === undefined) delete process.env.GEMINI_API_KEY;
+        else process.env.GEMINI_API_KEY = prevKey;
+      }
     });
   } finally {
     await new Promise(resolve => server.close(resolve));

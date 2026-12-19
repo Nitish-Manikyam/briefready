@@ -7,6 +7,7 @@ const GEMINI_TIMEOUT_MS = 25000;
 const ATTEMPT_TIMEOUT_MS = 12000;
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const RATE_LIMIT_MAX = 10;
+const RATE_LIMIT_RETRY_MAX = 5;
 const DEFAULT_MODEL = "gemini-2.5-flash";
 const DEFAULT_FALLBACK_MODEL = "gemini-2.5-flash-lite";
 const MODEL_CACHE_TTL_MS = 10 * 60 * 1000;
@@ -452,19 +453,49 @@ function getClientIp(req) {
   return (req.socket && req.socket.remoteAddress) || "unknown";
 }
 
-function checkRateLimit(ip, now = Date.now(), store = ipWindows) {
+function normalizeRequestId(val) {
+  if (typeof val !== "string") return "";
+  const trimmed = val.trim();
+  return /^[A-Za-z0-9_-]{8,64}$/.test(trimmed) ? trimmed : "";
+}
+
+function checkRateLimit(ip, now = Date.now(), store = ipWindows, opts = {}) {
   if (store.size > 1000) {
     for (const [k, timestamps] of store.entries()) {
       const active = timestamps.filter(ts => now - ts < RATE_LIMIT_WINDOW_MS);
       if (active.length === 0) store.delete(k);
-      else store.set(k, active);
+      else {
+        if (timestamps._meta) active._meta = timestamps._meta;
+        store.set(k, active);
+      }
     }
   }
 
   const existing = store.get(ip) || [];
+  const meta = existing._meta || { seenIds: new Map(), retries: [] };
   const recent = existing.filter(ts => now - ts < RATE_LIMIT_WINDOW_MS);
+  const retries = meta.retries.filter(ts => now - ts < RATE_LIMIT_WINDOW_MS);
+  for (const [rid, entry] of meta.seenIds.entries()) {
+    if (!entry || now - entry.ts >= RATE_LIMIT_WINDOW_MS) {
+      meta.seenIds.delete(rid);
+    }
+  }
+
+  const reqId = normalizeRequestId(opts && opts.requestId);
+  const isRetry = Boolean(opts && opts.isRetry);
+  if (reqId && isRetry && meta.seenIds.has(reqId)) {
+    const seen = meta.seenIds.get(reqId);
+    if (!seen.retryUsed && retries.length < RATE_LIMIT_RETRY_MAX) {
+      seen.retryUsed = true;
+      retries.push(now);
+      recent._meta = { seenIds: meta.seenIds, retries };
+      store.set(ip, recent);
+      return { allowed: true, retryAfterSec: 0, deduplicatedRetry: true };
+    }
+  }
 
   if (recent.length >= RATE_LIMIT_MAX) {
+    recent._meta = { seenIds: meta.seenIds, retries };
     store.set(ip, recent);
     const oldest = recent[0];
     const retryAfterSec = Math.max(1, Math.ceil((RATE_LIMIT_WINDOW_MS - (now - oldest)) / 1000));
@@ -472,6 +503,14 @@ function checkRateLimit(ip, now = Date.now(), store = ipWindows) {
   }
 
   recent.push(now);
+  if (reqId && !meta.seenIds.has(reqId)) {
+    if (meta.seenIds.size >= 50) {
+      const oldestKey = meta.seenIds.keys().next().value;
+      meta.seenIds.delete(oldestKey);
+    }
+    meta.seenIds.set(reqId, { ts: now, retryUsed: false });
+  }
+  recent._meta = { seenIds: meta.seenIds, retries };
   store.set(ip, recent);
   return { allowed: true, retryAfterSec: 0 };
 }
@@ -786,7 +825,12 @@ async function handler(req, res) {
   }
 
   const ip = getClientIp(req);
-  const rate = checkRateLimit(ip);
+  const reqIdHeader = req.headers && req.headers["x-briefready-request-id"];
+  const retryHeader = req.headers && req.headers["x-briefready-retry"];
+  const rate = checkRateLimit(ip, Date.now(), ipWindows, {
+    requestId: typeof reqIdHeader === "string" ? reqIdHeader : "",
+    isRetry: retryHeader === "1" || retryHeader === "true"
+  });
   if (!rate.allowed) {
     return sendJson(
       res,
